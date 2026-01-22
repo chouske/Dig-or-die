@@ -21,7 +21,7 @@ void HSVtoRGB(float h, float s, float v, int& r, int& g, int& b) {
 }
 int main(int argc, char* argv[]) {
     SDL_Init(SDL_INIT_VIDEO);
-    SDL_Window* window = SDL_CreateWindow("My Game", 800, 600, 0);
+    SDL_Window* window = SDL_CreateWindow("Dig or die", 800, 600, 0);
     SDL_Renderer* renderer = SDL_CreateRenderer(window, NULL);
 
     bool running = true;

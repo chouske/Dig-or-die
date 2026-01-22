@@ -3,17 +3,11 @@
 #include <cstdlib>
 #include <ctime>
 #include <vector>
+#include "block.h"
 using namespace std;
-enum BlockType {
-        EMPTY = 0,
-        DIRT = 1,
-        STONE = 2,
-        IRON_ORE = 3,
-        GOLD_ORE = 4,
-        BEDROCK = 5
-};
-const int PLAYER_START_Y = 2;
+const int PLAYER_START_Y = 28;
 const int PLAYER_START_X = 4;
+const int GROUND_START_Y = PLAYER_START_Y+1;
 const int GRID_X = 18;
 const int GRID_Y = 32;
 const int TOTAL_X = GRID_X;
@@ -23,7 +17,7 @@ void drawPlayer(SDL_Renderer* renderer, SDL_Texture* texture, int GAP_X, int GAP
     SDL_FRect rect = {GAP_X + (PLAYER_X * cellSize), GAP_Y + ((PLAYER_Y-min(GRID_Y, (PLAYER_Y - PLAYER_START_Y))) * cellSize), cellSize, cellSize};
     SDL_RenderTexture(renderer, texture, NULL, &rect);
 }
-void drawGrid(SDL_Renderer* renderer, const vector<vector<BlockType>>& blocks, int PLAYER_Y, int GRID_X, int GRID_Y, int GAP_X, int GAP_Y, float cellSize){
+void drawGrid(SDL_Renderer* renderer, const vector<vector<block>>& blocks, int PLAYER_Y, int GRID_X, int GRID_Y, int GAP_X, int GAP_Y, float cellSize){
     int TOTAL_Y = blocks.size();
     
     for(int row = min(GRID_Y, (0 + PLAYER_Y - PLAYER_START_Y)); row < (GRID_Y + PLAYER_Y - PLAYER_START_Y); row++){
@@ -31,7 +25,7 @@ void drawGrid(SDL_Renderer* renderer, const vector<vector<BlockType>>& blocks, i
             if((row >= TOTAL_Y) || (col >= GRID_X)){
                 continue;
             }
-            switch(blocks[row][col]) {
+            switch(blocks[row][col].gettype()) {
                 case EMPTY:
                     SDL_SetRenderDrawColor(renderer, 135, 206, 235, 255);
                     break;
@@ -56,7 +50,7 @@ void drawGrid(SDL_Renderer* renderer, const vector<vector<BlockType>>& blocks, i
         }     
     }
 }
-void drawAll(SDL_Renderer* renderer, SDL_Texture* texture, const vector<vector<BlockType>>& blocks, int windowWidth, int windowHeight, int PLAYER_X, int PLAYER_Y, int GRID_Y){
+void drawAll(SDL_Renderer* renderer, SDL_Texture* texture, const vector<vector<block>>& blocks, int windowWidth, int windowHeight, int PLAYER_X, int PLAYER_Y, int GRID_Y){
     int GRID_X = blocks[0].size();
     float cellSize = min((float)windowWidth / GRID_X, (float)windowHeight / GRID_Y);
     float GAP_X = (windowWidth - (cellSize * GRID_X)) / 2;
@@ -64,40 +58,45 @@ void drawAll(SDL_Renderer* renderer, SDL_Texture* texture, const vector<vector<B
     drawGrid(renderer, blocks, PLAYER_Y, GRID_X, GRID_Y, GAP_X, GAP_Y, cellSize);
     drawPlayer(renderer, texture, GAP_X, GAP_Y, GRID_Y, PLAYER_X, PLAYER_Y, cellSize);
 }
-void generatePath(vector<vector<BlockType>>& blocks){
+void generatePath(vector<vector<block>>& blocks){
     int PATH_X = rand()%GRID_X; //Make random
     int PATH_Y = PLAYER_START_Y + 1;
-    blocks[PATH_Y][PATH_X] = BlockType(1 + (rand() % 4));
+    blocks[PATH_Y][PATH_X].settype(BlockType(1 + (rand() % 4)));
     while(PATH_Y != (TOTAL_Y-1)){
-        int randnum = rand() % 3;
-        if(randnum == 0){//Left
+        int randnum = rand() % 12;
+        if(randnum < 3){//Left
             if(PATH_X > 0){
                 PATH_X--;
             }
         }
-        else if(randnum == 1){//Right
+        else if(randnum < 6){//Right
             if(PATH_X < (GRID_X-1)){
                 PATH_X++;
             }
         }
-        else{
+        else if(randnum < 9){
             PATH_Y++;
         }
-        blocks[PATH_Y][PATH_X] = BlockType(1 + (rand() % 4));
+        else if(randnum < 11){
+            if(PATH_Y > GROUND_START_Y){
+                PATH_Y--;
+            }
+        }
+        blocks[PATH_Y][PATH_X].settype(BlockType(1 + (rand() % 4)));
 
     }
 }
-void fillBlockVector(vector<vector<BlockType>>& blocks){
+void fillBlockVector(vector<vector<block>>& blocks){
     int TOTAL_Y = blocks.size();
     int TOTAL_X = blocks[0].size();
     for(int row = 0; row < TOTAL_Y; row++){
         for(int col = 0; col < TOTAL_X; col++){
-            if(row < 3){
-                blocks[row][col] = EMPTY;
+            if(row < GROUND_START_Y){
+                blocks[row][col].settype(EMPTY);
             }
             else{
                 //blocks[row][col] = BlockType(1 + (rand() % 5));
-                blocks[row][col] = BEDROCK;
+                blocks[row][col].settype(BEDROCK);
             }
         }
     }
@@ -115,9 +114,11 @@ int main(int argc, char* argv[]) {
     int PLAYER_X = PLAYER_START_X;
     int PLAYER_Y = PLAYER_START_Y; 
     srand(time(NULL));
-    vector<vector<BlockType>> blocks(TOTAL_Y, vector<BlockType>(GRID_X));
+    //vector<vector<BlockType>> blocks(TOTAL_Y, vector<BlockType>(GRID_X));
+    vector<vector<block>> blocks(TOTAL_Y, vector<block>(GRID_X));
+    //vector<vector<SDL_Keycode>> directoins(TOTAL_Y, vector<BlockType>(GRID_X));
     fillBlockVector(blocks);
-    for(int z = 0; z < 3; z++){
+    for(int z = 0; z < 2; z++){
         generatePath(blocks);
     }
     while (running) {
@@ -132,18 +133,23 @@ int main(int argc, char* argv[]) {
                         SDL_Log("Quit");
                         running = false;
                 }
-                if((event.key.key == SDLK_DOWN) && (PLAYER_Y < (TOTAL_Y - 1)) && (blocks[PLAYER_Y+1][PLAYER_X] != BEDROCK)) {
+                if((event.key.key == SDLK_DOWN) && (PLAYER_Y < (TOTAL_Y - 1)) && (blocks[PLAYER_Y+1][PLAYER_X].gettype() != BEDROCK)) {
                         PLAYER_Y++;
-                        blocks[PLAYER_Y][PLAYER_X] = EMPTY;
+                        blocks[PLAYER_Y][PLAYER_X].destroy();
                 }
-                if((event.key.key == SDLK_LEFT) && (PLAYER_X > 0) && (blocks[PLAYER_Y][PLAYER_X-1] != BEDROCK)) {
+                if((event.key.key == SDLK_LEFT) && (PLAYER_X > 0) && (blocks[PLAYER_Y][PLAYER_X-1].gettype() != BEDROCK)) {
                         PLAYER_X--;
-                        blocks[PLAYER_Y][PLAYER_X] = EMPTY;
+                        blocks[PLAYER_Y][PLAYER_X].destroy();
                 }
-                if((event.key.key == SDLK_RIGHT) && (PLAYER_X < (TOTAL_X-1)) && (blocks[PLAYER_Y][PLAYER_X+1] != BEDROCK)) {
+                if((event.key.key == SDLK_RIGHT) && (PLAYER_X < (TOTAL_X-1)) && (blocks[PLAYER_Y][PLAYER_X+1].gettype() != BEDROCK)) {
                         PLAYER_X++;
-                        blocks[PLAYER_Y][PLAYER_X] = EMPTY;
+                        blocks[PLAYER_Y][PLAYER_X].destroy();
                 }
+                if((event.key.key == SDLK_UP) && (PLAYER_Y > PLAYER_START_Y) && (blocks[PLAYER_Y-1][PLAYER_X].gettype() != BEDROCK)) {
+                        PLAYER_Y--;
+                        blocks[PLAYER_Y][PLAYER_X].destroy();
+                }
+                
             }
         }
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
