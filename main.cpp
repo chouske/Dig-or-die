@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <vector>
+#include <string>
 #include "block.h"
 using namespace std;
 const int PLAYER_START_Y = 28;
@@ -12,6 +13,9 @@ const int GRID_X = 18;
 const int GRID_Y = 32;
 const int TOTAL_X = GRID_X;
 const int TOTAL_Y = GRID_Y * 2;
+SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT};
+const char* keyFileNames[] = {"upBlock.bmp", "downBlock.bmp", "leftBlock.Bmp", "rightBlock.bmp"};
+SDL_Texture* keyTextures[4];
 void drawPlayer(SDL_Renderer* renderer, SDL_Texture* texture, int GAP_X, int GAP_Y, int GRID_Y, int PLAYER_X, int PLAYER_Y, float cellSize){
     //SDL_FRect rect = {0, 0, cellSize, cellSize};
     SDL_FRect rect = {GAP_X + (PLAYER_X * cellSize), GAP_Y + ((PLAYER_Y-min(GRID_Y, (PLAYER_Y - PLAYER_START_Y))) * cellSize), cellSize, cellSize};
@@ -25,28 +29,7 @@ void drawGrid(SDL_Renderer* renderer, const vector<vector<block>>& blocks, int P
             if((row >= TOTAL_Y) || (col >= GRID_X)){
                 continue;
             }
-            switch(blocks[row][col].gettype()) {
-                case EMPTY:
-                    SDL_SetRenderDrawColor(renderer, 135, 206, 235, 255);
-                    break;
-                case DIRT:
-                    SDL_SetRenderDrawColor(renderer, 139, 69, 19, 255);
-                    break;
-                case STONE:
-                    SDL_SetRenderDrawColor(renderer, 128, 128, 128, 255);
-                    break;
-                case IRON_ORE:
-                    SDL_SetRenderDrawColor(renderer, 192, 192, 192, 255);
-                    break;
-                case GOLD_ORE:
-                    SDL_SetRenderDrawColor(renderer, 255, 215, 0, 255);
-                    break;
-                case BEDROCK:
-                    SDL_SetRenderDrawColor(renderer, 32, 32, 32, 255);
-                    break;
-            }
-            SDL_FRect rect = {GAP_X + (col * cellSize), GAP_Y + ((row-min(GRID_Y, (PLAYER_Y - PLAYER_START_Y))) * cellSize), cellSize, cellSize};
-            SDL_RenderFillRect(renderer, &rect);
+            blocks[row][col].render(renderer, GAP_X + (col * cellSize), GAP_Y + ((row-min(GRID_Y, (PLAYER_Y - PLAYER_START_Y))) * cellSize), cellSize);
         }     
     }
 }
@@ -91,32 +74,45 @@ void fillBlockVector(vector<vector<block>>& blocks){
     int TOTAL_X = blocks[0].size();
     for(int row = 0; row < TOTAL_Y; row++){
         for(int col = 0; col < TOTAL_X; col++){
-            if(row < GROUND_START_Y){
+            if(row < (GROUND_START_Y-1)){
                 blocks[row][col].settype(EMPTY);
+            }
+            else if(row == (GROUND_START_Y-1)){
+                blocks[row][col].settype(FENCE);
             }
             else{
                 //blocks[row][col] = BlockType(1 + (rand() % 5));
                 blocks[row][col].settype(BEDROCK);
             }
+            int randint = rand() % 4;
+            blocks[row][col].setkey(keys[randint], keyTextures[randint]);
         }
+    }
+}
+void loadtextures(SDL_Renderer* renderer){
+    for(int i = 0; i < 4; i++){
+        SDL_Texture* keyicon = nullptr;
+        SDL_Surface *keysurface = SDL_LoadBMP(keyFileNames[i]);
+        keyicon = SDL_CreateTextureFromSurface(renderer, keysurface);
+        keyTextures[i] = keyicon;
+        SDL_DestroySurface(keysurface);
     }
 }
 int main(int argc, char* argv[]) {
     SDL_Init(SDL_INIT_VIDEO);
     SDL_Window* window = SDL_CreateWindow("My Game", 1280, 720, SDL_WINDOW_RESIZABLE);
     SDL_Renderer* renderer = SDL_CreateRenderer(window, NULL);
-    SDL_Texture* mytexture = nullptr;
+    SDL_Texture* playertexture = nullptr;
     SDL_Surface *surface = SDL_LoadBMP("alien.bmp");
-    mytexture = SDL_CreateTextureFromSurface(renderer, surface);
+    playertexture = SDL_CreateTextureFromSurface(renderer, surface);
     SDL_DestroySurface(surface);
     bool running = true;
     SDL_Event event;
     int PLAYER_X = PLAYER_START_X;
     int PLAYER_Y = PLAYER_START_Y; 
     srand(time(NULL));
-    //vector<vector<BlockType>> blocks(TOTAL_Y, vector<BlockType>(GRID_X));
     vector<vector<block>> blocks(TOTAL_Y, vector<block>(GRID_X));
-    //vector<vector<SDL_Keycode>> directoins(TOTAL_Y, vector<BlockType>(GRID_X));
+    loadtextures(renderer);
     fillBlockVector(blocks);
     for(int z = 0; z < 2; z++){
         generatePath(blocks);
@@ -133,7 +129,25 @@ int main(int argc, char* argv[]) {
                         SDL_Log("Quit");
                         running = false;
                 }
-                if((event.key.key == SDLK_DOWN) && (PLAYER_Y < (TOTAL_Y - 1)) && (blocks[PLAYER_Y+1][PLAYER_X].gettype() != BEDROCK)) {
+                SDL_Keycode curkey = event.key.key;
+                //Top, Left, Right, Down
+                if((PLAYER_Y > PLAYER_START_Y) && (blocks[PLAYER_Y-1][PLAYER_X].getkey() == curkey) && blocks[PLAYER_Y][PLAYER_X].gettype() != BEDROCK){
+                    PLAYER_Y--;
+                    blocks[PLAYER_Y][PLAYER_X].destroy();
+                }
+                else if((PLAYER_X > 0) && (blocks[PLAYER_Y][PLAYER_X-1].getkey() == curkey) && blocks[PLAYER_Y][PLAYER_X-1].gettype() != BEDROCK){
+                    PLAYER_X--;
+                    blocks[PLAYER_Y][PLAYER_X].destroy();
+                }
+                else if((PLAYER_X < (TOTAL_X - 1)) && (blocks[PLAYER_Y][PLAYER_X+1].getkey() == curkey) && blocks[PLAYER_Y][PLAYER_X+1].gettype() != BEDROCK){
+                    PLAYER_X++;
+                    blocks[PLAYER_Y][PLAYER_X].destroy();
+                }
+                else if((PLAYER_Y < (TOTAL_Y - 1)) && (blocks[PLAYER_Y+1][PLAYER_X].getkey() == curkey) && blocks[PLAYER_Y+1][PLAYER_X].gettype() != BEDROCK){
+                    PLAYER_Y++;
+                    blocks[PLAYER_Y][PLAYER_X].destroy();
+                }
+                /*if((event.key.key == SDLK_DOWN) && (PLAYER_Y < (TOTAL_Y - 1)) && (blocks[PLAYER_Y+1][PLAYER_X].gettype() != BEDROCK)) {
                         PLAYER_Y++;
                         blocks[PLAYER_Y][PLAYER_X].destroy();
                 }
@@ -148,19 +162,22 @@ int main(int argc, char* argv[]) {
                 if((event.key.key == SDLK_UP) && (PLAYER_Y > PLAYER_START_Y) && (blocks[PLAYER_Y-1][PLAYER_X].gettype() != BEDROCK)) {
                         PLAYER_Y--;
                         blocks[PLAYER_Y][PLAYER_X].destroy();
-                }
+                }*/
+               
                 
             }
         }
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
-        //drawGrid(PLAYER_Y, GRID_Y, windowWidth, windowHeight, renderer, blocks);
-        //drawPlayer(renderer, mytexture);
-        drawAll(renderer, mytexture, blocks, windowWidth, windowHeight, PLAYER_X, PLAYER_Y, GRID_Y);
+        drawAll(renderer, playertexture, blocks, windowWidth, windowHeight, PLAYER_X, PLAYER_Y, GRID_Y);
         SDL_RenderPresent(renderer);
         SDL_Delay(16);
     }
-    SDL_DestroyTexture(mytexture);
+    SDL_DestroyTexture(playertexture);
+    //SDL_DestroyTexture(uparrow);
+    for(int i = 0; i < 4; i++){
+        SDL_DestroyTexture(keyTextures[i]);
+    }
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
