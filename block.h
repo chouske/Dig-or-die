@@ -18,10 +18,10 @@ class block {
         BlockType gettype() const;
         void setkey(SDL_Keycode k, SDL_Texture* t);
         SDL_Keycode getkey() const;
-        void render(SDL_Renderer *renderer, float x, float y, float size) const;
+        void render(SDL_Renderer *renderer, float x, float y, float size, int playerRow, int playerCol, int currentRow, int currentCol) const;
     private:
         BlockType type;
-        SDL_Keycode key;
+        SDL_Keycode key = SDLK_UNKNOWN;
         SDL_Texture *arrowtexture;
         bool destroyed = false;
 };
