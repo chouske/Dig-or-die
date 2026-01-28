@@ -17,14 +17,7 @@ void block::settype(BlockType t){
 BlockType block::gettype() const{
     return type;
 }
-void block::setkey(SDL_Keycode k, SDL_Texture* t){
-    key = k;
-    arrowtexture = t;
-}
-SDL_Keycode block::getkey() const{
-    return key;
-}
-void block::render(SDL_Renderer *renderer, float x, float y, float size, int playerRow, int playerCol, int currentRow, int currentCol) const{
+void block::render(SDL_Renderer *renderer, float x, float y, float size) const{
     switch(type) {
         case EMPTY:
             SDL_SetRenderDrawColor(renderer, 135, 206, 235, 255);
@@ -48,12 +41,9 @@ void block::render(SDL_Renderer *renderer, float x, float y, float size, int pla
             SDL_SetRenderDrawColor(renderer, 255, 192, 203, 255);
             break;
     }
-    int rowDist = abs(currentRow - playerRow);
-    int colDist = abs(currentCol - playerCol);
-    int maxDist = 2;
     SDL_FRect rect = {x, y, size, size};
     SDL_RenderFillRect(renderer, &rect);
-    if((((type != EMPTY) && (type != BEDROCK)) || destroyed) && (rowDist <= maxDist && colDist <= maxDist)){
+    if(((type != EMPTY) && (type != BEDROCK)) || destroyed){
         SDL_RenderTexture(renderer, arrowtexture, NULL, &rect);
     }
 }

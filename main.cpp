@@ -4,6 +4,8 @@
 #include <ctime>
 #include <vector>
 #include <string>
+#include <algorithm>
+#include <random>
 #include "block.h"
 using namespace std;
 const int PLAYER_START_Y = 28;
@@ -13,9 +15,11 @@ const int GRID_X = 18;
 const int GRID_Y = 32;
 const int TOTAL_X = GRID_X;
 const int TOTAL_Y = GRID_Y * 2;
-SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_Q, SDLK_E, SDLK_Z, SDLK_C};
+//SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_Q, SDLK_E, SDLK_Z, SDLK_C};
+SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT};
+int shuffledKeys[4] = {0, 1, 2, 3}; //Up, right, down, left
 const int NUM_KEYS = sizeof(keys) / sizeof(keys[0]);
-const char* keyFileNames[] = {"upBlock.bmp", "downBlock.bmp", "leftBlock.Bmp", "rightBlock.bmp", "upLeftBlock.bmp", "upRightBlock.bmp", "downLeftBlock.bmp", "downRightBlock.bmp"};
+const char* keyFileNames[] = {"upBlock.bmp", "downBlock.bmp", "leftBlock.Bmp", "rightBlock.bmp"};
 SDL_Texture* keyTextures[NUM_KEYS];
 void drawPlayer(SDL_Renderer* renderer, SDL_Texture* texture, int GAP_X, int GAP_Y, int GRID_Y, int PLAYER_X, int PLAYER_Y, float cellSize){
     //SDL_FRect rect = {0, 0, cellSize, cellSize};
@@ -30,8 +34,24 @@ void drawGrid(SDL_Renderer* renderer, const vector<vector<block>>& blocks, int P
             if((row >= TOTAL_Y) || (col >= GRID_X)){
                 continue;
             }
-            blocks[row][col].render(renderer, GAP_X + (col * cellSize), GAP_Y + ((row-min(GRID_Y, (PLAYER_Y - PLAYER_START_Y))) * cellSize), cellSize, PLAYER_Y, PLAYER_X, row, col);
+            blocks[row][col].render(renderer, GAP_X + (col * cellSize), GAP_Y + ((row-min(GRID_Y, (PLAYER_Y - PLAYER_START_Y))) * cellSize), cellSize);
         }     
+    }
+}
+void drawArrows(SDL_Renderer *renderer, int GAP_X, int GAP_Y, int PLAYER_X, int PLAYER_Y, float cellSize){
+    int xOffsets[4] = {0, 1, 0, -1};
+    int yOffsets[4] = {-1, 0, 1, 0};
+    for(int i = 0; i < NUM_KEYS; i++){
+        int adjacentX = PLAYER_X + xOffsets[i];
+        int adjacentY = PLAYER_Y + yOffsets[i];
+        if((adjacentX < 0)|| (adjacentX >= GRID_X) || 
+           (adjacentY < PLAYER_START_Y) || (adjacentY >= TOTAL_Y)){
+            continue;
+        }
+        float screenX = GAP_X + (adjacentX * cellSize);
+        float screenY = GAP_Y + ((adjacentY - min(GRID_Y, (PLAYER_Y - PLAYER_START_Y))) * cellSize);
+        SDL_FRect rect = {screenX, screenY, cellSize, cellSize};
+        SDL_RenderTexture(renderer, keyTextures[shuffledKeys[i]], NULL, &rect);
     }
 }
 void drawAll(SDL_Renderer* renderer, SDL_Texture* texture, const vector<vector<block>>& blocks, int windowWidth, int windowHeight, int PLAYER_X, int PLAYER_Y, int GRID_Y){
@@ -41,6 +61,7 @@ void drawAll(SDL_Renderer* renderer, SDL_Texture* texture, const vector<vector<b
     float GAP_Y = (windowHeight - (cellSize * GRID_Y)) / 2;
     drawGrid(renderer, blocks, PLAYER_Y, PLAYER_X, GRID_X, GRID_Y, GAP_X, GAP_Y, cellSize);
     drawPlayer(renderer, texture, GAP_X, GAP_Y, GRID_Y, PLAYER_X, PLAYER_Y, cellSize);
+    drawArrows(renderer, GAP_X, GAP_Y, PLAYER_X, PLAYER_Y, cellSize);
 }
 void generatePath(vector<vector<block>>& blocks){
     int PATH_X = rand()%GRID_X; //Make random
@@ -87,45 +108,6 @@ void blockTypeSetup(vector<vector<block>>& blocks){
         }
     }
 }
-void blockKeySetup(vector<vector<block>>& blocks){
-    int TOTAL_Y = blocks.size();
-    int TOTAL_X = blocks[0].size();
-    for(int row = 0; row < TOTAL_Y; row++){
-        for(int col = 0; col < TOTAL_X; col++){
-            int randint;
-            SDL_Keycode proposed;
-            while(true){
-                randint = rand() % NUM_KEYS;
-                proposed = keys[randint];
-                //Two away
-                if(row > 1){
-                    if(blocks[row-2][col].getkey() == proposed){
-                        continue;
-                    }
-                }
-                if(col > 1){
-                    if(blocks[row][col-2].getkey() == proposed){
-                        continue;
-                    }
-                }
-                //Diagonals
-                if((row > 0) && (col > 0)){
-                    if(blocks[row-1][col-1].getkey() == proposed){
-                        continue;
-                    }
-                }
-                if((row > 0) && (col < (TOTAL_X-1))){
-                    if(blocks[row-1][col+1].getkey() == proposed){
-                        continue;
-                    }
-                }
-                break;
-            }
-            blocks[row][col].setkey(proposed, keyTextures[randint]);
-        }
-        
-    }
-}
 void loadtextures(SDL_Renderer* renderer){
     for(int i = 0; i < NUM_KEYS; i++){
         SDL_Texture* keyicon = nullptr;
@@ -151,9 +133,14 @@ int main(int argc, char* argv[]) {
     vector<vector<block>> blocks(TOTAL_Y, vector<block>(GRID_X));
     loadtextures(renderer);
     blockTypeSetup(blocks);
-    blockKeySetup(blocks);
     for(int z = 0; z < 4; z++){
         generatePath(blocks);
+    }
+    for(int i = 3; i > 0; i--) {//Shuffle
+        int j = rand() % (i + 1);
+        int temp = shuffledKeys[i];
+        shuffledKeys[i] = shuffledKeys[j];
+        shuffledKeys[j] = temp;
     }
     while (running) {
         int windowWidth, windowHeight;
@@ -167,24 +154,39 @@ int main(int argc, char* argv[]) {
                         SDL_Log("Quit");
                         running = false;
                 }
+                bool moved = false;
                 SDL_Keycode curkey = event.key.key;
-                //Top, Left, Right, Down
-                if((PLAYER_Y > PLAYER_START_Y) && (blocks[PLAYER_Y-1][PLAYER_X].getkey() == curkey) && blocks[PLAYER_Y][PLAYER_X].gettype() != BEDROCK){
-                    PLAYER_Y--;
-                    blocks[PLAYER_Y][PLAYER_X].destroy();
+                int targetX = PLAYER_X;
+                int targetY = PLAYER_Y;
+                if((curkey == keys[shuffledKeys[0]]) && (PLAYER_Y > PLAYER_START_Y)  && blocks[PLAYER_Y-1][PLAYER_X].gettype() != BEDROCK){//Up
+                    targetY--;
+                    moved = true;
                 }
-                else if((PLAYER_X > 0) && (blocks[PLAYER_Y][PLAYER_X-1].getkey() == curkey) && blocks[PLAYER_Y][PLAYER_X-1].gettype() != BEDROCK){
-                    PLAYER_X--;
-                    blocks[PLAYER_Y][PLAYER_X].destroy();
+                else if((curkey == keys[shuffledKeys[3]]) && (PLAYER_X > 0)  && blocks[PLAYER_Y][PLAYER_X-1].gettype() != BEDROCK){//Left
+                    targetX--;
+                    moved = true;
                 }
-                else if((PLAYER_X < (TOTAL_X - 1)) && (blocks[PLAYER_Y][PLAYER_X+1].getkey() == curkey) && blocks[PLAYER_Y][PLAYER_X+1].gettype() != BEDROCK){
-                    PLAYER_X++;
-                    blocks[PLAYER_Y][PLAYER_X].destroy();
+                else if((curkey == keys[shuffledKeys[1]]) && (PLAYER_X < (TOTAL_X - 1))  && blocks[PLAYER_Y][PLAYER_X+1].gettype() != BEDROCK){//Right
+                    targetX++;
+                    moved = true;
                 }
-                else if((PLAYER_Y < (TOTAL_Y - 1)) && (blocks[PLAYER_Y+1][PLAYER_X].getkey() == curkey) && blocks[PLAYER_Y+1][PLAYER_X].gettype() != BEDROCK){
-                    PLAYER_Y++;
-                    blocks[PLAYER_Y][PLAYER_X].destroy();
-                }                               
+                else if((curkey == keys[shuffledKeys[2]]) && (PLAYER_Y < (TOTAL_Y - 1))  && blocks[PLAYER_Y+1][PLAYER_X].gettype() != BEDROCK){//Down
+                    targetY++;
+                    moved = true;
+                }      
+                if(moved){
+                    if((rand() % 100) < 80){
+                        PLAYER_X = targetX;
+                        PLAYER_Y = targetY;
+                        blocks[PLAYER_Y][PLAYER_X].destroy();
+                    }
+                    for(int i = 3; i > 0; i--) {
+                        int j = rand() % (i + 1);
+                        int temp = shuffledKeys[i];
+                        shuffledKeys[i] = shuffledKeys[j];
+                        shuffledKeys[j] = temp;
+                    }
+                }                         
             }
         }
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);

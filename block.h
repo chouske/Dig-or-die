@@ -16,9 +16,7 @@ class block {
         bool destroy();
         void settype(BlockType t);
         BlockType gettype() const;
-        void setkey(SDL_Keycode k, SDL_Texture* t);
-        SDL_Keycode getkey() const;
-        void render(SDL_Renderer *renderer, float x, float y, float size, int playerRow, int playerCol, int currentRow, int currentCol) const;
+        void render(SDL_Renderer *renderer, float x, float y, float size) const;
     private:
         BlockType type;
         SDL_Keycode key = SDLK_UNKNOWN;
