@@ -1,4 +1,5 @@
 #include <SDL3/SDL.h>
+#include <SDL3_mixer/SDL_mixer.h>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -8,6 +9,9 @@
 #include <random>
 #include "block.h"
 using namespace std;
+static MIX_Mixer* mixer = nullptr;
+static MIX_Track* track = nullptr;
+static MIX_Audio* blockBreakSound[] = {nullptr, nullptr};
 const int PLAYER_START_Y = 28;
 const int PLAYER_START_X = 4;
 const int GROUND_START_Y = PLAYER_START_Y+1;
@@ -15,11 +19,12 @@ const int GRID_X = 18;
 const int GRID_Y = 32;
 const int TOTAL_X = GRID_X;
 const int TOTAL_Y = GRID_Y * 2;
-//SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_Q, SDLK_E, SDLK_Z, SDLK_C};
+int points = 0;
 SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT};
 int shuffledKeys[4] = {0, 1, 2, 3}; //Up, right, down, left
 const int NUM_KEYS = sizeof(keys) / sizeof(keys[0]);
-const char* keyFileNames[] = {"upBlock.bmp", "downBlock.bmp", "leftBlock.Bmp", "rightBlock.bmp"};
+const char* keyFileNames[] = {"Textures/upBlock.bmp", "Textures/downBlock.bmp", "Textures/leftBlock.Bmp", "Textures/rightBlock.bmp"};
+const char* soundNames[] = {"Sounds/blockBreak1.wav", "Sounds/blockBreak2.wav"};
 SDL_Texture* keyTextures[NUM_KEYS];
 void drawPlayer(SDL_Renderer* renderer, SDL_Texture* texture, int GAP_X, int GAP_Y, int GRID_Y, int PLAYER_X, int PLAYER_Y, float cellSize){
     //SDL_FRect rect = {0, 0, cellSize, cellSize};
@@ -38,14 +43,13 @@ void drawGrid(SDL_Renderer* renderer, const vector<vector<block>>& blocks, int P
         }     
     }
 }
-void drawArrows(SDL_Renderer *renderer, int GAP_X, int GAP_Y, int PLAYER_X, int PLAYER_Y, float cellSize){
+void drawArrows(SDL_Renderer *renderer, int GAP_X, int GAP_Y, int PLAYER_X, int PLAYER_Y, float cellSize, const vector<vector<block>>& blocks){
     int xOffsets[4] = {0, 1, 0, -1};
     int yOffsets[4] = {-1, 0, 1, 0};
     for(int i = 0; i < NUM_KEYS; i++){
         int adjacentX = PLAYER_X + xOffsets[i];
         int adjacentY = PLAYER_Y + yOffsets[i];
-        if((adjacentX < 0)|| (adjacentX >= GRID_X) || 
-           (adjacentY < PLAYER_START_Y) || (adjacentY >= TOTAL_Y)){
+        if((adjacentX < 0)|| (adjacentX >= GRID_X) || (adjacentY < PLAYER_START_Y) || (adjacentY >= TOTAL_Y) || (blocks[adjacentY][adjacentX].gettype() == BEDROCK)){
             continue;
         }
         float screenX = GAP_X + (adjacentX * cellSize);
@@ -54,14 +58,23 @@ void drawArrows(SDL_Renderer *renderer, int GAP_X, int GAP_Y, int PLAYER_X, int 
         SDL_RenderTexture(renderer, keyTextures[shuffledKeys[i]], NULL, &rect);
     }
 }
-void drawAll(SDL_Renderer* renderer, SDL_Texture* texture, const vector<vector<block>>& blocks, int windowWidth, int windowHeight, int PLAYER_X, int PLAYER_Y, int GRID_Y){
+void drawText(SDL_Renderer *renderer, float GAP_X){
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, SDL_ALPHA_OPAQUE);
+    float TEXT_SCALE = 2.0f;
+    SDL_SetRenderScale(renderer, TEXT_SCALE, TEXT_SCALE);
+    string pointstext = "Points: " + to_string(points);
+    SDL_RenderDebugText(renderer, GAP_X / 2.0f, 0, pointstext.c_str());
+    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
+}
+void drawAll(SDL_Renderer* renderer, SDL_Texture* playertexture, const vector<vector<block>>& blocks, int windowWidth, int windowHeight, int PLAYER_X, int PLAYER_Y, int GRID_Y){
     int GRID_X = blocks[0].size();
     float cellSize = min((float)windowWidth / GRID_X, (float)windowHeight / GRID_Y);
     float GAP_X = (windowWidth - (cellSize * GRID_X)) / 2;
     float GAP_Y = (windowHeight - (cellSize * GRID_Y)) / 2;
     drawGrid(renderer, blocks, PLAYER_Y, PLAYER_X, GRID_X, GRID_Y, GAP_X, GAP_Y, cellSize);
-    drawPlayer(renderer, texture, GAP_X, GAP_Y, GRID_Y, PLAYER_X, PLAYER_Y, cellSize);
-    drawArrows(renderer, GAP_X, GAP_Y, PLAYER_X, PLAYER_Y, cellSize);
+    drawPlayer(renderer, playertexture, GAP_X, GAP_Y, GRID_Y, PLAYER_X, PLAYER_Y, cellSize);
+    drawArrows(renderer, GAP_X, GAP_Y, PLAYER_X, PLAYER_Y, cellSize, blocks);
+    drawText(renderer, GAP_X);
 }
 void generatePath(vector<vector<block>>& blocks){
     int PATH_X = rand()%GRID_X; //Make random
@@ -87,7 +100,12 @@ void generatePath(vector<vector<block>>& blocks){
                 PATH_Y--;
             }
         }
-        blocks[PATH_Y][PATH_X].settype(BlockType(1 + (rand() % 4)));
+        if((rand() % 100) < 95){
+            blocks[PATH_Y][PATH_X].settype(BlockType(1 + (rand() % 4)));
+        }
+        else{
+            blocks[PATH_Y][PATH_X].settype(LEGENDARY);
+        }
 
     }
 }
@@ -117,12 +135,28 @@ void loadtextures(SDL_Renderer* renderer){
         SDL_DestroySurface(keysurface);
     }
 }
+void loadMusic(){
+    if (!MIX_Init()) {
+    SDL_Log("Couldn't initialize SDL_mixer: %s", SDL_GetError());
+    }
+    mixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
+    if (!mixer) {
+        SDL_Log("Couldn't create mixer: %s", SDL_GetError());
+    }
+    blockBreakSound[0] = MIX_LoadAudio(mixer, "Sounds/blockBreak1.wav", false);
+    blockBreakSound[1] = MIX_LoadAudio(mixer, "Sounds/blockBreak2.wav", false);
+    if (!blockBreakSound) {
+        SDL_Log("Couldn't load blockBreak.wav: %s", SDL_GetError());
+    }
+    track = MIX_CreateTrack(mixer);
+}
 int main(int argc, char* argv[]) {
     SDL_Init(SDL_INIT_VIDEO);
+    loadMusic();
     SDL_Window* window = SDL_CreateWindow("My Game", 1280, 720, SDL_WINDOW_RESIZABLE);
     SDL_Renderer* renderer = SDL_CreateRenderer(window, NULL);
     SDL_Texture* playertexture = nullptr;
-    SDL_Surface *surface = SDL_LoadBMP("alien.bmp");
+    SDL_Surface *surface = SDL_LoadBMP("Textures/alien.bmp");
     playertexture = SDL_CreateTextureFromSurface(renderer, surface);
     SDL_DestroySurface(surface);
     bool running = true;
@@ -178,7 +212,9 @@ int main(int argc, char* argv[]) {
                     if((rand() % 100) < 80){
                         PLAYER_X = targetX;
                         PLAYER_Y = targetY;
-                        blocks[PLAYER_Y][PLAYER_X].destroy();
+                        points += blocks[PLAYER_Y][PLAYER_X].destroy();
+                        MIX_SetTrackAudio(track, blockBreakSound[rand()%2]);
+                        MIX_PlayTrack(track, 0);
                     }
                     for(int i = 3; i > 0; i--) {
                         int j = rand() % (i + 1);
@@ -202,6 +238,7 @@ int main(int argc, char* argv[]) {
     }
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
+    MIX_Quit();
     SDL_Quit();
     return 0;
 }

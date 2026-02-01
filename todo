@@ -1,2 +1,3 @@
 Make sure player can only go upward if connected to a wall
 Only go on the ground if connected to a floor
+No arrows appear if block is bedrock

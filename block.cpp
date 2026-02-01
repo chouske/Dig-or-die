@@ -2,14 +2,13 @@
 #include <cmath>
 //SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT};
 block::block(){
+
 }
-bool block::destroy(){
-    if(type == EMPTY){
-        return false;
-    }
+int block::destroy(){
+    int points = BLOCK_POINTS[type];
     type = EMPTY;
     destroyed = true;
-    return true;
+    return points;
 }
 void block::settype(BlockType t){
     type = t;
@@ -40,10 +39,10 @@ void block::render(SDL_Renderer *renderer, float x, float y, float size) const{
         case FENCE:
             SDL_SetRenderDrawColor(renderer, 255, 192, 203, 255);
             break;
+        case LEGENDARY:
+            SDL_SetRenderDrawColor(renderer, 192, 175, 208, 255);
+            break;
     }
     SDL_FRect rect = {x, y, size, size};
     SDL_RenderFillRect(renderer, &rect);
-    if(((type != EMPTY) && (type != BEDROCK)) || destroyed){
-        SDL_RenderTexture(renderer, arrowtexture, NULL, &rect);
-    }
 }
