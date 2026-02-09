@@ -9,9 +9,10 @@ enum BlockType {
     GOLD_ORE = 4,
     BEDROCK = 5,
     FENCE = 6,
-    LEGENDARY = 7
+    LEGENDARY = 7,
+    LAVA = 8
 };
-const int BLOCK_POINTS[] = {0, 1, 1, 2, 3, 0, 0, 10};
+const int BLOCK_POINTS[] = {0, 1, 1, 2, 3, 0, 0, 10, 0};
 class block {
     public:
         block();

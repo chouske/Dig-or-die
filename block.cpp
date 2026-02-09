@@ -42,6 +42,9 @@ void block::render(SDL_Renderer *renderer, float x, float y, float size) const{
         case LEGENDARY:
             SDL_SetRenderDrawColor(renderer, 192, 175, 208, 255);
             break;
+        case LAVA:
+            SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
+            break;
     }
     SDL_FRect rect = {x, y, size, size};
     SDL_RenderFillRect(renderer, &rect);
