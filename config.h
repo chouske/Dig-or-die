@@ -1,0 +1,14 @@
+const int PLAYER_START_Y = 28;
+const int PLAYER_START_X = 4;
+const int GROUND_START_Y = PLAYER_START_Y+1;
+const int GRID_X = 18;
+const int GRID_Y = 32;
+const int TOTAL_X = GRID_X;
+const int TOTAL_Y = GRID_Y * 2;
+const int INITIAL_WINDOW_WIDTH = 390;
+const int INITIAL_WINDOW_HEIGHT = 844;
+const int LAVA_HEIGHT = 4;
+const int ARROW_MOVE_SPEED = 30;
+const int chanceOfMultiBlock = 20;
+const int fontSize = 24;
+const int NUM_KEYS = 4;

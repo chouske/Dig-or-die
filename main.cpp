@@ -1,5 +1,6 @@
 #include <SDL3/SDL.h>
 #include <SDL3_mixer/SDL_mixer.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -9,6 +10,8 @@
 #include <random>
 #include <unordered_map>
 #include "block.h"
+#include "player.h"
+#include "config.h"
 using namespace std;
 SDL_Renderer* renderer = nullptr;
 SDL_Window* window = nullptr;
@@ -17,23 +20,12 @@ MIX_Track* track = nullptr;
 SDL_Texture* playertexture = nullptr;
 MIX_Audio* blockBreakSounds[] = {nullptr, nullptr};
 MIX_Audio* blockHitSound;
-const int PLAYER_START_Y = 28;
-const int PLAYER_START_X = 4;
-const int GROUND_START_Y = PLAYER_START_Y+1;
-const int GRID_X = 18;
-const int GRID_Y = 32;
-const int TOTAL_X = GRID_X;
-const int TOTAL_Y = GRID_Y * 2;
-const int INITIAL_WINDOW_WIDTH = 390;
-const int INITIAL_WINDOW_HEIGHT = 844;
-const int LAVA_HEIGHT = 4;
-const int ARROW_MOVE_SPEED = 30;
-const int chanceOfMultiBlock = 20;
+TTF_Font* font = nullptr;
 Uint64 startTime = 0; 
 Uint64 finalTime = 0;
 SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT};
-const int NUM_KEYS = sizeof(keys) / sizeof(keys[0]);
 const char* soundNames[] = {"Sounds/blockBreak1.wav", "Sounds/blockBreak2.wav"};
+player* myPlayer = nullptr;
 unordered_map<SDL_Keycode, SDL_Texture*> keyTextures;
 enum progress {
     START,
@@ -46,9 +38,6 @@ struct FlyingArrow {
     SDL_Texture *whichKey;
 };
 struct GameState{
-    int playerX = PLAYER_START_X;
-    int playerY = PLAYER_START_Y;
-    int points = 0;
     progress gameProgress = START;
     vector<vector<block>> blocks;
     vector<FlyingArrow> flyingArrows;
@@ -57,19 +46,19 @@ struct GameState{
     {}
 };
 void drawPlayer(GameState& state, SDL_Texture* texture, float GAP_X, float GAP_Y, float cellSize){
-    //SDL_FRect rect = {0, 0, cellSize, cellSize};
-    SDL_FRect rect = {GAP_X + (state.playerX* cellSize), GAP_Y + ((state.playerY-min(GRID_Y, (state.playerY- PLAYER_START_Y))) * cellSize), cellSize, cellSize};
-    SDL_RenderTexture(renderer, texture, NULL, &rect);
+    myPlayer->render(renderer, GAP_X, GAP_Y, cellSize);
+    //SDL_FRect rect = {GAP_X + (myPlayer->x* cellSize), GAP_Y + ((myPlayer->y-min(GRID_Y, (myPlayer->y- PLAYER_START_Y))) * cellSize), cellSize, cellSize};
+    //SDL_RenderTexture(renderer, texture, NULL, &rect);
 }
 void drawGrid(GameState& state, float GAP_X, float GAP_Y, float cellSize){
     int TOTAL_Y = state.blocks.size();
     
-    for(int row = min(GRID_Y, (0 + state.playerY - PLAYER_START_Y)); row < (GRID_Y + state.playerY - PLAYER_START_Y); row++){
+    for(int row = min(GRID_Y, (0 + myPlayer->y - PLAYER_START_Y)); row < (GRID_Y + myPlayer->y - PLAYER_START_Y); row++){
         for(int col = 0; col < GRID_X; col++){
             if((row >= TOTAL_Y) || (col >= GRID_X)){
                 continue;
             }
-            state.blocks[row][col].render(renderer, GAP_X + (col * cellSize), GAP_Y + ((row-min(GRID_Y, (state.playerY- PLAYER_START_Y))) * cellSize), cellSize);
+            state.blocks[row][col].render(renderer, GAP_X + (col * cellSize), GAP_Y + ((row-min(GRID_Y, (myPlayer->y- PLAYER_START_Y))) * cellSize), cellSize);
         }     
     }
 }
@@ -80,29 +69,30 @@ void drawArrows(GameState& state, float GAP_X, int GAP_Y, float cellSize){
     int xOffsets[4] = {0, 1, 0, -1};
     int yOffsets[4] = {-1, 0, 1, 0};
     for(int i = 0; i < NUM_KEYS; i++){
-        int adjacentX = state.playerX+ xOffsets[i];
-        int adjacentY = state.playerY + yOffsets[i];
+        int adjacentX = myPlayer->x + xOffsets[i];
+        int adjacentY = myPlayer->y + yOffsets[i];
         if((adjacentX < 0)|| (adjacentX >= GRID_X) || (adjacentY < PLAYER_START_Y) || (adjacentY >= TOTAL_Y) || (state.blocks[adjacentY][adjacentX].gettype() == BEDROCK)){
             continue;
         }
         float screenX = GAP_X + (adjacentX * cellSize);
-        float screenY = GAP_Y + ((adjacentY - min(GRID_Y, (state.playerY - PLAYER_START_Y))) * cellSize);
+        float screenY = GAP_Y + ((adjacentY - min(GRID_Y, (myPlayer->y- PLAYER_START_Y))) * cellSize);
         SDL_FRect rect = {screenX, screenY, cellSize, cellSize};
         SDL_RenderTexture(renderer, keyTextures[keys[i]], NULL, &rect);
     }
 }
-void drawHud(GameState& state, float GAP_X, float cellSize, int windowWidth, int windowHeight){
+void drawSomeText(const string &text, TTF_Font *font, float TEXT_X, float TEXT_Y){
+    SDL_Color white = {255, 255, 255, 255};
+    SDL_Surface* textSurface = TTF_RenderText_Solid(font, text.c_str(), strlen(text.c_str()), white);
+    SDL_Texture* textTexture = SDL_CreateTextureFromSurface(renderer, textSurface);
+    SDL_FRect textRect = {TEXT_X, TEXT_Y, (float)textSurface->w, (float)textSurface->h};
+    SDL_RenderTexture(renderer, textTexture, NULL, &textRect);
+    SDL_DestroySurface(textSurface);
+    SDL_DestroyTexture(textTexture);
+}
+void drawHud(GameState& state, float GAP_X, float GAP_Y, float cellSize, int windowWidth, int windowHeight){
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, SDL_ALPHA_OPAQUE);
-    float TEXT_SCALE = 2.0f; 
-    if((float)windowWidth / GRID_X < (float)windowHeight / GRID_Y){
-    // Calculate scale relative to the transition point
-    float transitionWidth = (float)windowHeight * GRID_X / GRID_Y;  // 405 for 720px height
-    float scaleMultiplier = windowWidth / transitionWidth;
-    TEXT_SCALE = 2.0f * scaleMultiplier;
-    }
-    SDL_SetRenderScale(renderer, TEXT_SCALE, TEXT_SCALE);
-    string pointstext = "Points: " + to_string(state.points);
-    SDL_RenderDebugText(renderer, GAP_X / TEXT_SCALE, 0, pointstext.c_str());
+    string pointstext = "Points: " + to_string(myPlayer->points);
+    drawSomeText(pointstext, font, GAP_X, GAP_Y);
     Uint64 currentTime;
     if(state.gameProgress == PLAYING){ 
         currentTime = SDL_GetTicks();
@@ -117,10 +107,11 @@ void drawHud(GameState& state, float GAP_X, float cellSize, int windowWidth, int
     float rightX = windowWidth - GAP_X - (6*cellSize); 
     string timeText = to_string(whatMinutes) + ":" + to_string(whatSeconds) + ":" + to_string(whatMilliseconds);
     if(state.gameProgress != WINNER){
-        SDL_RenderDebugText(renderer, (rightX / TEXT_SCALE), 0, timeText.c_str());
+        drawSomeText(timeText, font, GAP_X, GAP_Y + fontSize);
+
     }
     else{
-        SDL_RenderDebugText(renderer, windowWidth/(2.0f * TEXT_SCALE), windowHeight/(2.0f * TEXT_SCALE), timeText.c_str());
+        drawSomeText(timeText, font, windowWidth/2.0f, windowHeight/2.0f);
     }
     SDL_SetRenderScale(renderer, 1.0f, 1.0f);
 }
@@ -157,7 +148,7 @@ void drawAll(GameState& state, int windowWidth, int windowHeight){
     drawPlayer(state, playertexture, GAP_X, GAP_Y, cellSize);
     drawArrows(state, GAP_X, GAP_Y, cellSize);
     if(state.gameProgress != START){
-        drawHud(state, GAP_X, cellSize, windowWidth, windowHeight);
+        drawHud(state, GAP_X, GAP_Y, cellSize, windowWidth, windowHeight);
     }
     //drawButtons(renderer, GAP_X, GAP_Y);
     updateMovingArrows(state);
@@ -242,9 +233,23 @@ void loadMusic(){
     blockHitSound = MIX_LoadAudio(mixer, "Sounds/blockHit.mp3", false);
     track = MIX_CreateTrack(mixer);
 }
+void loadFont(){
+    if (!TTF_Init()) {
+        SDL_Log("TTF_Init failed: %s", SDL_GetError());
+        return;
+    }
+    font = TTF_OpenFont("C:/Windows/Fonts/comic.ttf", fontSize);
+    if (!font) {
+        SDL_Log("Failed to load font: %s", SDL_GetError());
+    }
+}
+void loadAll(){
+    loadMusic();
+    loadFont();
+}
 int main(int argc, char* argv[]) {
     SDL_Init(SDL_INIT_VIDEO);
-    loadMusic();
+    loadAll();
     window = SDL_CreateWindow("My Game", INITIAL_WINDOW_WIDTH, INITIAL_WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, NULL);
     playertexture = nullptr;
@@ -257,6 +262,7 @@ int main(int argc, char* argv[]) {
     GameState state;
     loadtextures(renderer);
     blockTypeSetup(state.blocks);
+    myPlayer = new player(PLAYER_START_X, PLAYER_START_Y, playertexture);
     for(int z = 0; z < 4; z++){
         generatePath(state.blocks);
     } 
@@ -280,25 +286,24 @@ int main(int argc, char* argv[]) {
                 }
                 bool moved = false;
                 SDL_Keycode curkey = event.key.key;
-                int targetX = state.playerX;
-                int targetY = state.playerY;
+                int right = 0, down = 0;
                 if(state.gameProgress == WINNER){
                     continue;
                 }
-                if((curkey == keys[0]) && (state.playerY > PLAYER_START_Y)  && state.blocks[state.playerY-1][state.playerX].gettype() != BEDROCK){//Up
-                    targetY--;
+                if((curkey == keys[0]) && (myPlayer->y > PLAYER_START_Y)  && state.blocks[myPlayer->y-1][myPlayer->x].gettype() != BEDROCK){//Up
+                    down--;
                     moved = true;
                 }
-                else if((curkey == keys[3]) && (state.playerX > 0)  && state.blocks[state.playerY][state.playerX-1].gettype() != BEDROCK){//Left
-                    targetX--;
+                else if((curkey == keys[3]) && (myPlayer->x > 0)  && state.blocks[myPlayer->y][myPlayer->x-1].gettype() != BEDROCK){//Left
+                    right--;
                     moved = true;
                 }
-                else if((curkey == keys[1]) && (state.playerX < (TOTAL_X - 1))  && state.blocks[state.playerY][state.playerX+1].gettype() != BEDROCK){//Right
-                    targetX++;
+                else if((curkey == keys[1]) && (myPlayer->x < (TOTAL_X - 1))  && state.blocks[myPlayer->y][myPlayer->x+1].gettype() != BEDROCK){//Right
+                    right++;
                     moved = true;
                 }
-                else if((curkey == keys[2]) && (state.playerY < (TOTAL_Y - 1))  && state.blocks[state.playerY+1][state.playerX].gettype() != BEDROCK){//Down
-                    targetY++;
+                else if((curkey == keys[2]) && (myPlayer->y < (TOTAL_Y - 1))  && state.blocks[myPlayer->y+1][myPlayer->x].gettype() != BEDROCK){//Down
+                    down++;
                     moved = true;
                 }      
                 if(moved){
@@ -306,10 +311,11 @@ int main(int argc, char* argv[]) {
                         state.gameProgress = PLAYING;
                         startTime = SDL_GetTicks();
                     }
+                    int targetX = myPlayer->x + right;
+                    int targetY = myPlayer->y + down;
                     block toDestroy = state.blocks[targetY][targetX];
                     if(toDestroy.gettype() == EMPTY){//Move to air, always only one hit
-                        state.playerX = targetX;
-                        state.playerY = targetY;
+                        myPlayer->move(right, down);
                     }
                     else if((rand() % 100) < chanceOfMultiBlock){//Multiple hits
                         MIX_SetTrackAudio(track, blockHitSound);
@@ -319,7 +325,7 @@ int main(int argc, char* argv[]) {
                         float GAP_Y = (windowHeight - (cellSize * GRID_Y)) / 2;                 
                         FlyingArrow newArrow;
                         newArrow.x = GAP_X + (targetX * cellSize);
-                        newArrow.y = GAP_Y + ((targetY - min(GRID_Y, (state.playerY - PLAYER_START_Y))) * cellSize);
+                        newArrow.y = GAP_Y + ((targetY - min(GRID_Y, (myPlayer->y - PLAYER_START_Y))) * cellSize);
                         newArrow.startTime = SDL_GetTicks();
                         newArrow.whichKey = keyTextures[curkey];
                         int dx, dy;
@@ -336,15 +342,14 @@ int main(int argc, char* argv[]) {
                         state.flyingArrows.push_back(newArrow);
                     }
                     else{//one hit block
-                        state.playerX= targetX;
-                        state.playerY = targetY;
+                        myPlayer->move(right, down);
                         MIX_SetTrackAudio(track, blockBreakSounds[rand()%2]);
                         MIX_PlayTrack(track, 0);
                         if(toDestroy.gettype() == LAVA){
                             state.gameProgress = WINNER;
                             finalTime = SDL_GetTicks();
                         }
-                        state.points += state.blocks[state.playerY][state.playerX].destroy();
+                        myPlayer->points += state.blocks[myPlayer->y][myPlayer->x].destroy();
                     }
                     for(int i = 3; i > 0; i--) {
                         int j = rand() % (i + 1);
@@ -361,6 +366,7 @@ int main(int argc, char* argv[]) {
         SDL_RenderPresent(renderer);
         SDL_Delay(16);
     }
+    delete myPlayer;
     SDL_DestroyTexture(playertexture);
     //SDL_DestroyTexture(uparrow);
     for(int i = 0; i < NUM_KEYS; i++){
