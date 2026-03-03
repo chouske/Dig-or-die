@@ -3,4 +3,4 @@ Only go on the ground if connected to a floor
 Text size, will it scale? Do I need to change this somehow/its fixed left right positioning right now?
 Timer value before pressing play, what is it? Currently a random undefined number, bad memory
 Metal noise when hit rock but it doesn't break
-Delete arrows after time
+Paths or solely branches and pits are generating into lava
