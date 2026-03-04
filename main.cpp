@@ -18,11 +18,15 @@ SDL_Window* window = nullptr;
 MIX_Mixer* mixer = nullptr;
 MIX_Track* track = nullptr;
 SDL_Texture* playertextures[4];
+SDL_Texture *titleTexture;
+SDL_Texture *startTexture;
 MIX_Audio* blockBreakSounds[] = {nullptr, nullptr};
 MIX_Audio* blockHitSound;
 TTF_Font* font = nullptr;
 Uint64 startTime = 0; 
 Uint64 finalTime = 0;
+float curTitleY = 0;
+float startY = 0;
 bool fingerdown = false;
 struct NodeState {
     int x, y;
@@ -109,6 +113,9 @@ void drawSomeText(const string &text, TTF_Font *font, float TEXT_X, float TEXT_Y
     SDL_DestroyTexture(textTexture);
 }
 void drawHud(GameState &state, float GAP_X, float GAP_Y, float cellSize, int windowWidth, int windowHeight){
+    if(state.gameProgress == START){
+        return;
+    }
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, SDL_ALPHA_OPAQUE);
     string pointstext = "Points: " + to_string(state.myPlayer.points);
     drawSomeText(pointstext, font, GAP_X, GAP_Y);
@@ -159,6 +166,30 @@ void drawMovingArrows(GameState &state, float cellSize){
         SDL_RenderTexture(renderer, state.flyingArrows[i].whichKey, NULL, &rect);
     }
 }
+void drawTitleScreen(GameState &state, int windowWidth, int windowHeight, float GAP_X, float GAP_Y){
+    if(state.gameProgress != START){
+        return;
+    }
+    if(curTitleY == 0){
+        curTitleY = GAP_Y;
+    }
+    float titleWidth = (windowWidth - (2 * GAP_X)) / 2.0f;
+    float titleHeight = (windowHeight - (2 * GAP_Y)) / 8.0f;
+    float titleX = (windowWidth - titleWidth) / 2;
+    float titleY = (windowHeight - titleHeight) / 2;
+    SDL_FRect titleRect = {titleX, curTitleY, titleWidth, titleHeight};
+    SDL_RenderTexture(renderer, titleTexture, NULL, &titleRect);
+    if(curTitleY < titleY){
+        curTitleY += (titleY - GAP_Y) * 10 / 234;
+    }
+    //Now draw start button
+    float startWidth = (windowWidth - (2 * GAP_X)) / 4.0f;
+    float startHeight = (windowHeight - (2 * GAP_Y)) / 16.0f;
+    float startX = (windowWidth - startWidth) / 2;
+    float startY = titleY + titleHeight + (windowWidth - (2 * GAP_X)) / 10.0f;
+    SDL_FRect startRect = {startX, startY, startWidth, startHeight};
+    SDL_RenderTexture(renderer, startTexture, NULL, &startRect);
+}
 void drawAll(GameState &state, int windowWidth, int windowHeight){
     float cellSize = min((float)windowWidth / GRID_X, (float)windowHeight / GRID_Y);
     float GAP_X = (windowWidth - (cellSize * GRID_X)) / 2;
@@ -166,12 +197,11 @@ void drawAll(GameState &state, int windowWidth, int windowHeight){
     drawGrid(state, GAP_X, GAP_Y, cellSize);
     drawPlayer(state, GAP_X, GAP_Y, cellSize);
     drawArrows(state, GAP_X, GAP_Y, cellSize);
-    if(state.gameProgress != START){
-        drawHud(state, GAP_X, GAP_Y, cellSize, windowWidth, windowHeight);
-    }
+    drawHud(state, GAP_X, GAP_Y, cellSize, windowWidth, windowHeight);
     //drawButtons(renderer, GAP_X, GAP_Y);
     updateMovingArrows(state);
     drawMovingArrows(state, cellSize);
+    drawTitleScreen(state, windowWidth, windowHeight, GAP_X, GAP_Y);
 }
 void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int maxLength){//Start at start, maxdepth is not relative to start
     int movecounter = 0;
@@ -285,7 +315,7 @@ void blockTypeSetup(vector<vector<block>>& blocks){
         }
     }
 }
-void loadtextures(SDL_Renderer* renderer){
+void loadtextures(){
     const char *keyFileNames[] = {"Textures/upBlock.bmp", "Textures/downBlock.bmp", "Textures/leftBlock.Bmp", "Textures/rightBlock.bmp"};
     for(int i = 0; i < NUM_KEYS; i++){
         SDL_Texture* keyicon = nullptr;
@@ -300,6 +330,24 @@ void loadtextures(SDL_Renderer* renderer){
         playertextures[i] = SDL_CreateTextureFromSurface(renderer, surface);
         SDL_DestroySurface(surface);
     }
+    SDL_Surface *titleSurface = SDL_LoadBMP("Textures/title.bmp");
+    if(!titleSurface){
+        SDL_Log("Failed to load title: %s", SDL_GetError());
+    }
+    titleTexture = SDL_CreateTextureFromSurface(renderer, titleSurface);
+    if(!titleTexture){
+        SDL_Log("Failed to create title texture: %s", SDL_GetError());
+    }
+    SDL_DestroySurface(titleSurface);
+    SDL_Surface *startSurface = SDL_LoadBMP("Textures/start.bmp");
+    if(!startSurface){
+        SDL_Log("Failed to load start: %s", SDL_GetError());
+    }
+    startTexture = SDL_CreateTextureFromSurface(renderer, startSurface);
+    if(!startTexture){
+        SDL_Log("Failed to create title texture: %s", SDL_GetError());
+    }
+    SDL_DestroySurface(startSurface);
 }
 void loadMusic(){
     if (!MIX_Init()) {
@@ -327,6 +375,7 @@ void loadFont(){
 void loadAll(){
     loadMusic();
     loadFont();
+    loadtextures();
 }
 void updateAI(GameState &state){
     if(state.gameProgress != PLAYING){
@@ -397,14 +446,13 @@ void updateAI(GameState &state){
 int main(int argc, char* argv[]) {
     SDL_Init(SDL_INIT_VIDEO);
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
-    loadAll();
     window = SDL_CreateWindow("My Game", INITIAL_WINDOW_WIDTH, INITIAL_WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, NULL);
+    loadAll();
     bool running = true;
     SDL_Event event;
     srand(time(NULL));
     GameState state;
-    loadtextures(renderer);
     state.blocks = vector<vector<block>>(TOTAL_Y, vector<block>(GRID_X));
     blockTypeSetup(state.blocks);
     state.myPlayer = player(false, PLAYER_START_X, PLAYER_START_Y, playertextures[0]);
