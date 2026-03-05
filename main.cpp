@@ -25,8 +25,12 @@ MIX_Audio* blockHitSound;
 TTF_Font* font = nullptr;
 Uint64 startTime = 0; 
 Uint64 finalTime = 0;
+Uint64 startButtonTime = 0;
+float startButtonWidth = 0;
+float startButtonHeight = 0;
+float startButtonX = 0;
+float startButtonY = 0;
 float curTitleY = 0;
-float startY = 0;
 bool fingerdown = false;
 struct NodeState {
     int x, y;
@@ -130,7 +134,7 @@ void drawHud(GameState &state, float GAP_X, float GAP_Y, float cellSize, int win
     Uint64 whatMinutes = elapsed/60000;
     Uint64 whatSeconds = (elapsed/1000)%60;
     Uint64 whatMilliseconds = elapsed%1000;
-    float rightX = windowWidth - GAP_X - (6*cellSize); 
+    //float rightX = windowWidth - GAP_X - (6*cellSize); 
     string timeText = to_string(whatMinutes) + ":" + to_string(whatSeconds) + ":" + to_string(whatMilliseconds);
     if(state.gameProgress != WINNER){
         drawSomeText(timeText, font, GAP_X, GAP_Y + fontSize);
@@ -181,13 +185,21 @@ void drawTitleScreen(GameState &state, int windowWidth, int windowHeight, float 
     SDL_RenderTexture(renderer, titleTexture, NULL, &titleRect);
     if(curTitleY < titleY){
         curTitleY += (titleY - GAP_Y) * 10 / 234;
+        return;
+    }
+    if(startButtonTime == 0){
+        startButtonTime = SDL_GetTicks();
+    }
+    
+    if((SDL_GetTicks() - startButtonTime) < startButtonAppears){
+        return;
     }
     //Now draw start button
-    float startWidth = (windowWidth - (2 * GAP_X)) / 4.0f;
-    float startHeight = (windowHeight - (2 * GAP_Y)) / 16.0f;
-    float startX = (windowWidth - startWidth) / 2;
-    float startY = titleY + titleHeight + (windowWidth - (2 * GAP_X)) / 10.0f;
-    SDL_FRect startRect = {startX, startY, startWidth, startHeight};
+    startButtonWidth = (windowWidth - (2 * GAP_X)) / 4.0f;
+    startButtonHeight = (windowHeight - (2 * GAP_Y)) / 16.0f;
+    startButtonX = (windowWidth - startButtonWidth) / 2;
+    startButtonY = titleY + titleHeight + (windowWidth - (2 * GAP_X)) / 10.0f;
+    SDL_FRect startRect = {startButtonX, startButtonY, startButtonWidth, startButtonHeight};
     SDL_RenderTexture(renderer, startTexture, NULL, &startRect);
 }
 void drawAll(GameState &state, int windowWidth, int windowHeight){
@@ -217,7 +229,7 @@ void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int m
             else{
                 break;
             }
-            if((getRandom(0, 99)) < 95){
+            if((getRandom(0, 99)) < chanceOfNormalBlock){
                 blocks[PATH_Y][PATH_X].settype(BlockType(getRandom(1, 4)));
             }
             else{
@@ -234,7 +246,7 @@ void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int m
             else{
                 break;
             }
-            if((getRandom(0, 99)) < 95){
+            if((getRandom(0, 99)) < chanceOfNormalBlock){
                 blocks[PATH_Y][PATH_X].settype(BlockType(getRandom(1, 4)));
             }
             else{
@@ -243,7 +255,7 @@ void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int m
         }
     }
     for(int i = 0; i < maxLength; i++){
-        if((getRandom(0, 99)) < 95){
+        if((getRandom(0, 99)) < chanceOfNormalBlock){
             blocks[PATH_Y][PATH_X].settype(BlockType(getRandom(1, 4)));
         }
         else{
@@ -269,7 +281,7 @@ void generatePath(vector<vector<block>>& blocks, int startY, int maxDepth){//Sta
     int PATH_X = getRandom(0, GRID_X-1); //Make random
     int PATH_Y = startY;
     while(PATH_Y <= maxDepth){
-        if((getRandom(0, 99)) < 95){
+        if((getRandom(0, 99)) < chanceOfNormalBlock){
             blocks[PATH_Y][PATH_X].settype(BlockType(getRandom(1, 4)));
         }
         else{
@@ -485,6 +497,13 @@ int main(int argc, char* argv[]) {
             if(event.type == SDL_EVENT_FINGER_UP){
                 fingerdown = false;
             }
+            if(event.type == SDL_EVENT_FINGER_DOWN){
+                int pressX = event.tfinger.x * windowWidth, pressY = event.tfinger.y * windowHeight;
+                if((state.gameProgress == START) && (inBounds(pressX, pressY, startButtonX, startButtonX + startButtonWidth, startButtonY, startButtonY + startButtonHeight)) && ((SDL_GetTicks() - startButtonTime) >= startButtonAppears)){//Start playing the game
+                    state.gameProgress = PLAYING;
+                    startTime = SDL_GetTicks();
+                }
+            }
             if ((event.type == SDL_EVENT_KEY_DOWN) || (event.type == SDL_EVENT_FINGER_MOTION)){
                 if (event.key.key == SDLK_ESCAPE) {
                         SDL_Log("Quit");
@@ -495,7 +514,7 @@ int main(int argc, char* argv[]) {
                 if(event.type == SDL_EVENT_KEY_DOWN){
                     curkey = event.key.key;
                 }
-                else{
+                else{//Finger motion
                     float dx = event.tfinger.dx;
                     float dy = event.tfinger.dy;
                     if(abs(dx) > abs(dy)){//Left or right
@@ -518,7 +537,7 @@ int main(int argc, char* argv[]) {
                 if((event.type == SDL_EVENT_KEY_DOWN) || (fingerdown == false)){
                     fingerdown = true;
                     int right = 0, down = 0;
-                    if(state.gameProgress == WINNER){//FIX LATER? ALLOW SECOND AND THIRD PLACE?
+                    if(state.gameProgress != PLAYING){
                         continue;
                     }
                     
@@ -541,10 +560,6 @@ int main(int argc, char* argv[]) {
                     if(moved){
                         int targetX = state.myPlayer.x + right;
                         int targetY = state.myPlayer.y + down;
-                        if(state.gameProgress == START){
-                            state.gameProgress = PLAYING;
-                            startTime = SDL_GetTicks();
-                        }
                         BlockType wasType = EMPTY;
                         if(inBounds(targetX, targetY, 0, GRID_X, PLAYER_START_Y, TOTAL_Y)) {
                             wasType= state.blocks[targetY][targetX].gettype();
