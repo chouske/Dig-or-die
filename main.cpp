@@ -49,6 +49,11 @@ struct FlyingArrow {
     Uint64 startTime;   
     SDL_Texture *whichKey;
 };
+struct RenderContext{
+    int windowWidth, windowHeight;
+    float cellSize;
+    float GAP_X, GAP_Y;
+};
 struct GameState{
     progress gameProgress = START;
     vector<vector<block>> blocks;
@@ -63,18 +68,18 @@ bool inBounds(int x, int y, int minX, int maxX, int minY, int maxY) {
 int getRandom(int lower, int upper){
     return (rand() % (upper+1-lower)) + lower;
 }
-void drawPlayer(GameState &state, float GAP_X, float GAP_Y, float cellSize){
-    state.myPlayer.render(renderer, GAP_X, GAP_Y, cellSize, state.myPlayer.y);
+void drawPlayer(GameState &state, RenderContext &ctx){
+    state.myPlayer.render(renderer, ctx.GAP_X, ctx.GAP_Y, ctx.cellSize, state.myPlayer.y);
     for(auto &aiPlayer : state.aiPlayers) {
         if((aiPlayer.y - state.myPlayer.y) < STOP_RENDERING_AI){
-            aiPlayer.render(renderer, GAP_X, GAP_Y, cellSize, state.myPlayer.y);
+            aiPlayer.render(renderer, ctx.GAP_X, ctx.GAP_Y, ctx.cellSize, state.myPlayer.y);
         }
     }
     
     //SDL_FRect rect = {GAP_X + (myPlayer->x* cellSize), GAP_Y + ((myPlayer->y-min(GRID_Y, (myPlayer->y- PLAYER_START_Y))) * cellSize), cellSize, cellSize};
     //SDL_RenderTexture(renderer, texture, NULL, &rect);
 }
-void drawGrid(GameState &state, float GAP_X, float GAP_Y, float cellSize){
+void drawGrid(GameState &state, RenderContext &ctx){
     int TOTAL_Y = state.blocks.size();
     int downDistance = state.myPlayer.y - PLAYER_START_Y;
     for(int row = downDistance; row < downDistance + GRID_Y; row++){
@@ -82,11 +87,11 @@ void drawGrid(GameState &state, float GAP_X, float GAP_Y, float cellSize){
             if(!inBounds(col, row, 0, GRID_X, 0, TOTAL_Y)){
                 continue;
             }
-            state.blocks[row][col].render(renderer, GAP_X + (col * cellSize), GAP_Y + ((row - downDistance) * cellSize), cellSize);
+            state.blocks[row][col].render(renderer, ctx.GAP_X + (col * ctx.cellSize), ctx.GAP_Y + ((row - downDistance) * ctx.cellSize), ctx.cellSize);
         }     
     }
 }
-void drawArrows(GameState &state, float GAP_X, int GAP_Y, float cellSize){
+void drawArrows(GameState &state, RenderContext &ctx){
     if(state.gameProgress == WINNER){
         return;
     }
@@ -101,28 +106,33 @@ void drawArrows(GameState &state, float GAP_X, int GAP_Y, float cellSize){
         if(state.blocks[adjacentY][adjacentX].gettype() == BEDROCK){
             continue;
         }
-        float screenX = GAP_X + (adjacentX * cellSize);
-        float screenY = GAP_Y + ((adjacentY - (state.myPlayer.y- PLAYER_START_Y)) * cellSize);
-        SDL_FRect rect = {screenX, screenY, cellSize, cellSize};
+        float screenX = ctx.GAP_X + (adjacentX * ctx.cellSize);
+        float screenY = ctx.GAP_Y + ((adjacentY - (state.myPlayer.y- PLAYER_START_Y)) * ctx.cellSize);
+        SDL_FRect rect = {screenX, screenY, ctx.cellSize, ctx.cellSize};
         SDL_RenderTexture(renderer, keyTextures[keys[i]], NULL, &rect);
     }
 }
-void drawSomeText(const string &text, TTF_Font *font, float TEXT_X, float TEXT_Y){
+float drawSomeText(const string &text, TTF_Font *font, float TEXT_X, float TEXT_Y){
     SDL_Color white = {255, 255, 255, 255};
     SDL_Surface* textSurface = TTF_RenderText_Solid(font, text.c_str(), strlen(text.c_str()), white);
     SDL_Texture* textTexture = SDL_CreateTextureFromSurface(renderer, textSurface);
     SDL_FRect textRect = {TEXT_X, TEXT_Y, (float)textSurface->w, (float)textSurface->h};
     SDL_RenderTexture(renderer, textTexture, NULL, &textRect);
+    float height = textSurface->h;
     SDL_DestroySurface(textSurface);
     SDL_DestroyTexture(textTexture);
+    return height;
 }
-void drawHud(GameState &state, float GAP_X, float GAP_Y, float cellSize, int windowWidth, int windowHeight){
+void drawHud(GameState &state, RenderContext &ctx){
     if(state.gameProgress == START){
         return;
     }
+    float BASE_CELL_SIZE = 19.5;
+    float scale = ctx.cellSize / BASE_CELL_SIZE;
+    SDL_SetRenderScale(renderer, scale, scale);
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, SDL_ALPHA_OPAQUE);
     string pointstext = "Points: " + to_string(state.myPlayer.points);
-    drawSomeText(pointstext, font, GAP_X, GAP_Y);
+    float height = drawSomeText(pointstext, font, ctx.GAP_X/scale, ctx.GAP_Y/scale);
     Uint64 currentTime;
     if(state.gameProgress == PLAYING){ 
         currentTime = SDL_GetTicks();
@@ -137,11 +147,11 @@ void drawHud(GameState &state, float GAP_X, float GAP_Y, float cellSize, int win
     //float rightX = windowWidth - GAP_X - (6*cellSize); 
     string timeText = to_string(whatMinutes) + ":" + to_string(whatSeconds) + ":" + to_string(whatMilliseconds);
     if(state.gameProgress != WINNER){
-        drawSomeText(timeText, font, GAP_X, GAP_Y + fontSize);
+        drawSomeText(timeText, font, ctx.GAP_X/scale, (ctx.GAP_Y/scale) + height);
 
     }
     else{
-        drawSomeText(timeText, font, windowWidth/3.0f, windowHeight/3.0f);
+        drawSomeText(timeText, font, (ctx.windowWidth/3.0f)/scale, (ctx.windowHeight/3.0f)/scale);
     }
     SDL_SetRenderScale(renderer, 1.0f, 1.0f);
 }
@@ -160,31 +170,31 @@ void updateMovingArrows(GameState &state){
         }
     }
 }
-void drawMovingArrows(GameState &state, float cellSize){
+void drawMovingArrows(GameState &state, RenderContext &ctx){
     int xOffsets[4] = {0, 1, 0, -1};
     int yOffsets[4] = {-1, 0, 1, 0};
     for(int i = 0; i < state.flyingArrows.size(); i++){
         state.flyingArrows[i].x += state.flyingArrows[i].dx;
         state.flyingArrows[i].y += state.flyingArrows[i].dy;
-        SDL_FRect rect = {state.flyingArrows[i].x, state.flyingArrows[i].y, cellSize, cellSize};
+        SDL_FRect rect = {state.flyingArrows[i].x, state.flyingArrows[i].y, ctx.cellSize, ctx.cellSize};
         SDL_RenderTexture(renderer, state.flyingArrows[i].whichKey, NULL, &rect);
     }
 }
-void drawTitleScreen(GameState &state, int windowWidth, int windowHeight, float GAP_X, float GAP_Y){
+void drawTitleScreen(GameState &state, RenderContext &ctx){
     if(state.gameProgress != START){
         return;
     }
     if(curTitleY == 0){
-        curTitleY = GAP_Y;
+        curTitleY = ctx.GAP_Y;
     }
-    float titleWidth = (windowWidth - (2 * GAP_X)) / 2.0f;
-    float titleHeight = (windowHeight - (2 * GAP_Y)) / 8.0f;
-    float titleX = (windowWidth - titleWidth) / 2;
-    float titleY = (windowHeight - titleHeight) / 2;
+    float titleWidth = (ctx.windowWidth - (2 * ctx.GAP_X)) / 2.0f;
+    float titleHeight = (ctx.windowHeight - (2 * ctx.GAP_Y)) / 8.0f;
+    float titleX = (ctx.windowWidth - titleWidth) / 2;
+    float titleY = (ctx.windowHeight - titleHeight) / 2;
     SDL_FRect titleRect = {titleX, curTitleY, titleWidth, titleHeight};
     SDL_RenderTexture(renderer, titleTexture, NULL, &titleRect);
     if(curTitleY < titleY){
-        curTitleY += (titleY - GAP_Y) * 10 / 234;
+        curTitleY += (titleY - ctx.GAP_Y) * 10 / 234;
         return;
     }
     if(startButtonTime == 0){
@@ -195,25 +205,22 @@ void drawTitleScreen(GameState &state, int windowWidth, int windowHeight, float 
         return;
     }
     //Now draw start button
-    startButtonWidth = (windowWidth - (2 * GAP_X)) / 4.0f;
-    startButtonHeight = (windowHeight - (2 * GAP_Y)) / 16.0f;
-    startButtonX = (windowWidth - startButtonWidth) / 2;
-    startButtonY = titleY + titleHeight + (windowWidth - (2 * GAP_X)) / 10.0f;
+    startButtonWidth = (ctx.windowWidth - (2 * ctx.GAP_X)) / 4.0f;
+    startButtonHeight = (ctx.windowHeight - (2 * ctx.GAP_Y)) / 16.0f;
+    startButtonX = (ctx.windowWidth - startButtonWidth) / 2;
+    startButtonY = titleY + titleHeight + (ctx.windowWidth - (2 * ctx.GAP_X)) / 10.0f;
     SDL_FRect startRect = {startButtonX, startButtonY, startButtonWidth, startButtonHeight};
     SDL_RenderTexture(renderer, startTexture, NULL, &startRect);
 }
-void drawAll(GameState &state, int windowWidth, int windowHeight){
-    float cellSize = min((float)windowWidth / GRID_X, (float)windowHeight / GRID_Y);
-    float GAP_X = (windowWidth - (cellSize * GRID_X)) / 2;
-    float GAP_Y = (windowHeight - (cellSize * GRID_Y)) / 2;
-    drawGrid(state, GAP_X, GAP_Y, cellSize);
-    drawPlayer(state, GAP_X, GAP_Y, cellSize);
-    drawArrows(state, GAP_X, GAP_Y, cellSize);
-    drawHud(state, GAP_X, GAP_Y, cellSize, windowWidth, windowHeight);
+void drawAll(GameState &state, RenderContext &ctx){
+    drawGrid(state, ctx);
+    drawPlayer(state, ctx);
+    drawArrows(state, ctx);
+    drawHud(state, ctx);
     //drawButtons(renderer, GAP_X, GAP_Y);
     updateMovingArrows(state);
-    drawMovingArrows(state, cellSize);
-    drawTitleScreen(state, windowWidth, windowHeight, GAP_X, GAP_Y);
+    drawMovingArrows(state, ctx);
+    drawTitleScreen(state, ctx);
 }
 void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int maxLength){//Start at start, maxdepth is not relative to start
     int movecounter = 0;
@@ -455,6 +462,81 @@ void updateAI(GameState &state){
         }
     }
 }
+void spawnFlyingArrow(GameState &state, int targetX, int targetY, SDL_Keycode curkey, RenderContext &ctx){           
+    FlyingArrow newArrow;
+    newArrow.x = ctx.GAP_X + (targetX * ctx.cellSize);
+    newArrow.y = ctx.GAP_Y + ((targetY - min(GRID_Y, (state.myPlayer.y - PLAYER_START_Y))) * ctx.cellSize);
+    newArrow.startTime = SDL_GetTicks();
+    newArrow.whichKey = keyTextures[curkey];
+    int dx, dy;
+    while(true){
+        dx = (getRandom(-10, 10)) / 10.0f * ARROW_MOVE_SPEED;
+        dy = (getRandom(-10, 10)) / 10.0f * ARROW_MOVE_SPEED;
+        if((dx > (ARROW_MOVE_SPEED/10)) || (dy > (ARROW_MOVE_SPEED/10))){
+            break;
+        }
+    }
+    newArrow.dx = dx;
+    newArrow.dy = dy;
+    state.flyingArrows.push_back(newArrow);
+}
+void handleMove(GameState &state, SDL_Keycode curkey, RenderContext &ctx){
+    bool moved = false;
+    int right = 0, down = 0;
+    if(state.gameProgress != PLAYING){
+        return;
+    }
+    if((curkey == keys[0]) || (curkey == SDLK_W)){//Up
+        down--;
+        moved = true;
+    }
+    else if((curkey == keys[3]) || (curkey == SDLK_A)){//Left
+        right--;
+        moved = true;
+    }
+    else if((curkey == keys[1]) || (curkey == SDLK_D)){//Right
+        right++;
+        moved = true;
+    }
+    else if((curkey == keys[2]) || (curkey == SDLK_S)){//Down
+        down++;
+        moved = true;
+    }      
+    if(moved){
+        int targetX = state.myPlayer.x + right;
+        int targetY = state.myPlayer.y + down;
+        BlockType wasType = EMPTY;
+        if(inBounds(targetX, targetY, 0, GRID_X, PLAYER_START_Y, TOTAL_Y)) {
+            wasType= state.blocks[targetY][targetX].gettype();
+        }
+        MoveResult theMoveResult = state.myPlayer.move(right, down, state.blocks);
+        SDL_Log("Player x: %d y: %d\n", state.myPlayer.x, state.myPlayer.y);
+        int destX = state.myPlayer.x;
+        int destY = state.myPlayer.y;
+        if(theMoveResult == MOVE_SUCCESS_BLOCK){//Destroyed a block in one hit
+            MIX_SetTrackAudio(track, blockBreakSounds[getRandom(0,1)]);
+            MIX_PlayTrack(track, 0);
+            if(wasType == LAVA){
+                state.gameProgress = WINNER;
+                finalTime = SDL_GetTicks();
+            }
+        }
+        else if(theMoveResult == MOVE_MULTI_HIT){
+            MIX_SetTrackAudio(track, blockHitSound);
+            MIX_PlayTrack(track, 0);
+            spawnFlyingArrow(state, targetX, targetY, curkey, ctx);
+            SDL_Log("Key pressed: %s", SDL_GetKeyName(curkey));
+        }
+        if(theMoveResult != MOVE_BLOCKED){
+            for(int i = 3; i > 0; i--) {
+                int j = getRandom(0, i);
+                int temp = keys[i];
+                keys[i] = keys[j];
+                keys[j] = temp;
+            }
+        }
+    }
+}
 int main(int argc, char* argv[]) {
     SDL_Init(SDL_INIT_VIDEO);
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
@@ -488,8 +570,11 @@ int main(int argc, char* argv[]) {
         keys[j] = temp;
     }
     while (running) {
-        int windowWidth, windowHeight;
-        SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+        RenderContext ctx;
+        SDL_GetWindowSize(window, &ctx.windowWidth, &ctx.windowHeight);
+        ctx.cellSize = min((float)ctx.windowWidth / GRID_X, (float)ctx.windowHeight / GRID_Y);
+        ctx.GAP_X = (ctx.windowWidth - (ctx.cellSize * GRID_X)) / 2;
+        ctx.GAP_Y = (ctx.windowHeight - (ctx.cellSize * GRID_Y)) / 2;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
@@ -498,23 +583,23 @@ int main(int argc, char* argv[]) {
                 fingerdown = false;
             }
             if(event.type == SDL_EVENT_FINGER_DOWN){
-                int pressX = event.tfinger.x * windowWidth, pressY = event.tfinger.y * windowHeight;
+                int pressX = event.tfinger.x * ctx.windowWidth, pressY = event.tfinger.y * ctx.windowHeight;
                 if((state.gameProgress == START) && (inBounds(pressX, pressY, startButtonX, startButtonX + startButtonWidth, startButtonY, startButtonY + startButtonHeight)) && ((SDL_GetTicks() - startButtonTime) >= startButtonAppears)){//Start playing the game
                     state.gameProgress = PLAYING;
                     startTime = SDL_GetTicks();
                 }
             }
             if ((event.type == SDL_EVENT_KEY_DOWN) || (event.type == SDL_EVENT_FINGER_MOTION)){
-                if (event.key.key == SDLK_ESCAPE) {
-                        SDL_Log("Quit");
-                        running = false;
-                }
-                bool moved = false;
                 SDL_Keycode curkey; 
                 if(event.type == SDL_EVENT_KEY_DOWN){
                     curkey = event.key.key;
+                    if (curkey == SDLK_ESCAPE) {
+                        SDL_Log("Quit");
+                        running = false;
+                    }
+                    handleMove(state, curkey, ctx);
                 }
-                else{//Finger motion
+                else{//Finger move
                     float dx = event.tfinger.dx;
                     float dy = event.tfinger.dy;
                     if(abs(dx) > abs(dy)){//Left or right
@@ -533,89 +618,17 @@ int main(int argc, char* argv[]) {
                             curkey = SDLK_UP;
                         }
                     }
-                }
-                if((event.type == SDL_EVENT_KEY_DOWN) || (fingerdown == false)){
+                    if(fingerdown == false){
+                        handleMove(state, curkey, ctx);
+                    }
                     fingerdown = true;
-                    int right = 0, down = 0;
-                    if(state.gameProgress != PLAYING){
-                        continue;
-                    }
-                    
-                    if((curkey == keys[0]) || (curkey == SDLK_W)){//Up
-                        down--;
-                        moved = true;
-                    }
-                    else if((curkey == keys[3]) || (curkey == SDLK_A)){//Left
-                        right--;
-                        moved = true;
-                    }
-                    else if((curkey == keys[1]) || (curkey == SDLK_D)){//Right
-                        right++;
-                        moved = true;
-                    }
-                    else if((curkey == keys[2]) || (curkey == SDLK_S)){//Down
-                        down++;
-                        moved = true;
-                    }      
-                    if(moved){
-                        int targetX = state.myPlayer.x + right;
-                        int targetY = state.myPlayer.y + down;
-                        BlockType wasType = EMPTY;
-                        if(inBounds(targetX, targetY, 0, GRID_X, PLAYER_START_Y, TOTAL_Y)) {
-                            wasType= state.blocks[targetY][targetX].gettype();
-                        }
-                        MoveResult theMoveResult = state.myPlayer.move(right, down, state.blocks);
-                        SDL_Log("Player x: %d y: %d\n", state.myPlayer.x, state.myPlayer.y);
-                        int destX = state.myPlayer.x;
-                        int destY = state.myPlayer.y;
-                        if(theMoveResult == MOVE_SUCCESS_BLOCK){//Destroyed a block in one hit
-                            MIX_SetTrackAudio(track, blockBreakSounds[getRandom(0,1)]);
-                            MIX_PlayTrack(track, 0);
-                            if(wasType == LAVA){
-                                state.gameProgress = WINNER;
-                                finalTime = SDL_GetTicks();
-                            }
-                        }
-                        else if(theMoveResult == MOVE_MULTI_HIT){
-                            MIX_SetTrackAudio(track, blockHitSound);
-                            MIX_PlayTrack(track, 0);
-                            float cellSize = min((float)windowWidth / GRID_X, (float)windowHeight / GRID_Y);
-                            float GAP_X = (windowWidth - (cellSize * GRID_X)) / 2;
-                            float GAP_Y = (windowHeight - (cellSize * GRID_Y)) / 2;                 
-                            FlyingArrow newArrow;
-                            newArrow.x = GAP_X + (targetX * cellSize);
-                            newArrow.y = GAP_Y + ((targetY - min(GRID_Y, (state.myPlayer.y - PLAYER_START_Y))) * cellSize);
-                            newArrow.startTime = SDL_GetTicks();
-                            newArrow.whichKey = keyTextures[curkey];
-                            int dx, dy;
-                            while(true){
-                                dx = (getRandom(-10, 10)) / 10.0f * ARROW_MOVE_SPEED;
-                                dy = (getRandom(-10, 10)) / 10.0f * ARROW_MOVE_SPEED;
-                                if((dx > (ARROW_MOVE_SPEED/10)) || (dy > (ARROW_MOVE_SPEED/10))){
-                                    break;
-                                }
-                            }
-                            newArrow.dx = dx;
-                            newArrow.dy = dy;
-                            SDL_Log("Key pressed: %s", SDL_GetKeyName(curkey));
-                            state.flyingArrows.push_back(newArrow);
-                        }
-                        if(theMoveResult != MOVE_BLOCKED){
-                        for(int i = 3; i > 0; i--) {
-                            int j = getRandom(0, i);
-                            int temp = keys[i];
-                            keys[i] = keys[j];
-                            keys[j] = temp;
-                        }
-                    }
-                    }           
-                }              
+                }
             }
         }
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         updateAI(state);
-        drawAll(state, windowWidth, windowHeight);
+        drawAll(state, ctx);
         SDL_RenderPresent(renderer);
         SDL_Delay(16);
     }

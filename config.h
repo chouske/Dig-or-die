@@ -22,7 +22,7 @@ const int WEIGHT_RIGHT = 3;
 const int WEIGHT_DOWN = 3;
 const int TOTAL_WEIGHT = WEIGHT_LEFT + WEIGHT_RIGHT + WEIGHT_DOWN;
 const int BRANCH_LENGTH = 3;
-const int AI_WAIT_MS = 250;
+const int AI_WAIT_MS = 1000;
 const int startButtonAppears = 1000;
 const int chanceOfNormalBlock = 95;
 enum MoveResult {
