@@ -14,14 +14,14 @@ player::player(bool isAi, int startX, int startY, SDL_Texture *t){
     ai = isAi;
     texture = t;
 }
-void player::render(SDL_Renderer *renderer, float GAP_X, float GAP_Y, float cellSize, int cameraY){
+void player::render(SDL_Renderer *renderer, float cellSize, int cameraY){
     SDL_FRect rect;
     if(ai == false){
-        rect = {GAP_X + (x*  cellSize), GAP_Y + ((y-(y - PLAYER_START_Y)) * cellSize), cellSize, cellSize};
+        rect = {(x * cellSize), ((y-(y - PLAYER_START_Y)) * cellSize), cellSize, cellSize};
         SDL_RenderTexture(renderer, texture, NULL, &rect);
     }
     else{
-        rect = {GAP_X + (x * cellSize), GAP_Y + ((y-(cameraY - PLAYER_START_Y)) * cellSize), cellSize, cellSize};
+        rect = {(x * cellSize), ((y-(cameraY - PLAYER_START_Y)) * cellSize), cellSize, cellSize};
         SDL_RenderTexture(renderer, texture, NULL, &rect);
     }   
 }

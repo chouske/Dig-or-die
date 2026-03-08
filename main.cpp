@@ -52,7 +52,6 @@ struct FlyingArrow {
 struct RenderContext{
     int windowWidth, windowHeight;
     float cellSize;
-    float GAP_X, GAP_Y;
 };
 struct GameState{
     progress gameProgress = START;
@@ -69,10 +68,10 @@ int getRandom(int lower, int upper){
     return (rand() % (upper+1-lower)) + lower;
 }
 void drawPlayer(GameState &state, RenderContext &ctx){
-    state.myPlayer.render(renderer, ctx.GAP_X, ctx.GAP_Y, ctx.cellSize, state.myPlayer.y);
+    state.myPlayer.render(renderer, ctx.cellSize, state.myPlayer.y);
     for(auto &aiPlayer : state.aiPlayers) {
         if((aiPlayer.y - state.myPlayer.y) < STOP_RENDERING_AI){
-            aiPlayer.render(renderer, ctx.GAP_X, ctx.GAP_Y, ctx.cellSize, state.myPlayer.y);
+            aiPlayer.render(renderer, ctx.cellSize, state.myPlayer.y);
         }
     }
     
@@ -87,7 +86,7 @@ void drawGrid(GameState &state, RenderContext &ctx){
             if(!inBounds(col, row, 0, GRID_X, 0, TOTAL_Y)){
                 continue;
             }
-            state.blocks[row][col].render(renderer, ctx.GAP_X + (col * ctx.cellSize), ctx.GAP_Y + ((row - downDistance) * ctx.cellSize), ctx.cellSize);
+            state.blocks[row][col].render(renderer, (col * ctx.cellSize), ((row - downDistance) * ctx.cellSize), ctx.cellSize);
         }     
     }
 }
@@ -106,8 +105,8 @@ void drawArrows(GameState &state, RenderContext &ctx){
         if(state.blocks[adjacentY][adjacentX].gettype() == BEDROCK){
             continue;
         }
-        float screenX = ctx.GAP_X + (adjacentX * ctx.cellSize);
-        float screenY = ctx.GAP_Y + ((adjacentY - (state.myPlayer.y- PLAYER_START_Y)) * ctx.cellSize);
+        float screenX = (adjacentX * ctx.cellSize);
+        float screenY = ((adjacentY - (state.myPlayer.y- PLAYER_START_Y)) * ctx.cellSize);
         SDL_FRect rect = {screenX, screenY, ctx.cellSize, ctx.cellSize};
         SDL_RenderTexture(renderer, keyTextures[keys[i]], NULL, &rect);
     }
@@ -128,11 +127,9 @@ void drawHud(GameState &state, RenderContext &ctx){
         return;
     }
     float BASE_CELL_SIZE = 19.5;
-    float scale = ctx.cellSize / BASE_CELL_SIZE;
-    SDL_SetRenderScale(renderer, scale, scale);
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, SDL_ALPHA_OPAQUE);
     string pointstext = "Points: " + to_string(state.myPlayer.points);
-    float height = drawSomeText(pointstext, font, ctx.GAP_X/scale, ctx.GAP_Y/scale);
+    float height = drawSomeText(pointstext, font, 0, 0);
     Uint64 currentTime;
     if(state.gameProgress == PLAYING){ 
         currentTime = SDL_GetTicks();
@@ -147,21 +144,13 @@ void drawHud(GameState &state, RenderContext &ctx){
     //float rightX = windowWidth - GAP_X - (6*cellSize); 
     string timeText = to_string(whatMinutes) + ":" + to_string(whatSeconds) + ":" + to_string(whatMilliseconds);
     if(state.gameProgress != WINNER){
-        drawSomeText(timeText, font, ctx.GAP_X/scale, (ctx.GAP_Y/scale) + height);
+        drawSomeText(timeText, font, 0, height);
 
     }
     else{
-        drawSomeText(timeText, font, (ctx.windowWidth/3.0f)/scale, (ctx.windowHeight/3.0f)/scale);
+        drawSomeText(timeText, font, (ctx.windowWidth/3.0f), (ctx.windowHeight/3.0f));
     }
-    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
 }
-/*void drawButtons(SDL_Renderer *renderer, float GAP_X, float GAP_Y){
-    SDL_FRect playButton = {GAP_X, GAP_Y, 200, 60};
-    SDL_SetRenderDrawColor(renderer, 60, 180, 75, 255);
-    SDL_RenderFillRect(renderer, &playButton);
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, SDL_ALPHA_OPAQUE);
-    SDL_RenderDebugText(renderer, 150, 120, "PLAY");
-}*/
 void updateMovingArrows(GameState &state){
     Uint64 currentTime = SDL_GetTicks();
     for(int i = state.flyingArrows.size() - 1; i >= 0; i--){
@@ -184,17 +173,14 @@ void drawTitleScreen(GameState &state, RenderContext &ctx){
     if(state.gameProgress != START){
         return;
     }
-    if(curTitleY == 0){
-        curTitleY = ctx.GAP_Y;
-    }
-    float titleWidth = (ctx.windowWidth - (2 * ctx.GAP_X)) / 2.0f;
-    float titleHeight = (ctx.windowHeight - (2 * ctx.GAP_Y)) / 8.0f;
+    float titleWidth = ctx.windowWidth / 2.0f;
+    float titleHeight = ctx.windowHeight / 8.0f;
     float titleX = (ctx.windowWidth - titleWidth) / 2;
     float titleY = (ctx.windowHeight - titleHeight) / 2;
     SDL_FRect titleRect = {titleX, curTitleY, titleWidth, titleHeight};
     SDL_RenderTexture(renderer, titleTexture, NULL, &titleRect);
     if(curTitleY < titleY){
-        curTitleY += (titleY - ctx.GAP_Y) * 10 / 234;
+        curTitleY += titleY * 10 / 234;
         return;
     }
     if(startButtonTime == 0){
@@ -205,10 +191,10 @@ void drawTitleScreen(GameState &state, RenderContext &ctx){
         return;
     }
     //Now draw start button
-    startButtonWidth = (ctx.windowWidth - (2 * ctx.GAP_X)) / 4.0f;
-    startButtonHeight = (ctx.windowHeight - (2 * ctx.GAP_Y)) / 16.0f;
+    startButtonWidth = ctx.windowWidth / 4.0f;
+    startButtonHeight = ctx.windowHeight / 16.0f;
     startButtonX = (ctx.windowWidth - startButtonWidth) / 2;
-    startButtonY = titleY + titleHeight + (ctx.windowWidth - (2 * ctx.GAP_X)) / 10.0f;
+    startButtonY = titleY + titleHeight + (ctx.windowWidth / 10.0f);
     SDL_FRect startRect = {startButtonX, startButtonY, startButtonWidth, startButtonHeight};
     SDL_RenderTexture(renderer, startTexture, NULL, &startRect);
 }
@@ -217,7 +203,6 @@ void drawAll(GameState &state, RenderContext &ctx){
     drawPlayer(state, ctx);
     drawArrows(state, ctx);
     drawHud(state, ctx);
-    //drawButtons(renderer, GAP_X, GAP_Y);
     updateMovingArrows(state);
     drawMovingArrows(state, ctx);
     drawTitleScreen(state, ctx);
@@ -464,8 +449,8 @@ void updateAI(GameState &state){
 }
 void spawnFlyingArrow(GameState &state, int targetX, int targetY, SDL_Keycode curkey, RenderContext &ctx){           
     FlyingArrow newArrow;
-    newArrow.x = ctx.GAP_X + (targetX * ctx.cellSize);
-    newArrow.y = ctx.GAP_Y + ((targetY - min(GRID_Y, (state.myPlayer.y - PLAYER_START_Y))) * ctx.cellSize);
+    newArrow.x = (targetX * ctx.cellSize);
+    newArrow.y = ((targetY - min(GRID_Y, (state.myPlayer.y - PLAYER_START_Y))) * ctx.cellSize);
     newArrow.startTime = SDL_GetTicks();
     newArrow.whichKey = keyTextures[curkey];
     int dx, dy;
@@ -542,6 +527,10 @@ int main(int argc, char* argv[]) {
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
     window = SDL_CreateWindow("My Game", INITIAL_WINDOW_WIDTH, INITIAL_WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, NULL);
+    int logicalWidth  = GRID_X * 19.5;
+    int logicalHeight = GRID_Y * 19.5;
+
+    SDL_SetRenderLogicalPresentation(renderer, logicalWidth, logicalHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     loadAll();
     bool running = true;
     SDL_Event event;
@@ -571,10 +560,9 @@ int main(int argc, char* argv[]) {
     }
     while (running) {
         RenderContext ctx;
-        SDL_GetWindowSize(window, &ctx.windowWidth, &ctx.windowHeight);
-        ctx.cellSize = min((float)ctx.windowWidth / GRID_X, (float)ctx.windowHeight / GRID_Y);
-        ctx.GAP_X = (ctx.windowWidth - (ctx.cellSize * GRID_X)) / 2;
-        ctx.GAP_Y = (ctx.windowHeight - (ctx.cellSize * GRID_Y)) / 2;
+        ctx.windowWidth = INITIAL_WINDOW_WIDTH;
+        ctx.windowHeight = INITIAL_WINDOW_HEIGHT;
+        ctx.cellSize = 19.5f;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
@@ -583,7 +571,12 @@ int main(int argc, char* argv[]) {
                 fingerdown = false;
             }
             if(event.type == SDL_EVENT_FINGER_DOWN){
-                int pressX = event.tfinger.x * ctx.windowWidth, pressY = event.tfinger.y * ctx.windowHeight;
+                float pressX, pressY;
+                int windowX, windowY;
+                SDL_GetWindowSize(window, &windowX, &windowY);
+                float pixelX = event.tfinger.x * windowX;
+                float pixelY = event.tfinger.y * windowY;
+                SDL_RenderCoordinatesFromWindow(renderer, pixelX, pixelY, &pressX, &pressY);
                 if((state.gameProgress == START) && (inBounds(pressX, pressY, startButtonX, startButtonX + startButtonWidth, startButtonY, startButtonY + startButtonHeight)) && ((SDL_GetTicks() - startButtonTime) >= startButtonAppears)){//Start playing the game
                     state.gameProgress = PLAYING;
                     startTime = SDL_GetTicks();
