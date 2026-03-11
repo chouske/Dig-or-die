@@ -17,14 +17,17 @@ const int STOP_RENDERING_AI = GRID_Y - PLAYER_START_Y;
 const int NUM_AI_PLAYERS = 3; //Max 3
 const int NUM_PATHS_GUARANTEED = 3; //Suggested 3 for now
 const int FAKE_PATH_LENGTH = 4; //Paths not branches
-const int WEIGHT_LEFT = 3;
-const int WEIGHT_RIGHT = 3;
-const int WEIGHT_DOWN = 3;
-const int TOTAL_WEIGHT = WEIGHT_LEFT + WEIGHT_RIGHT + WEIGHT_DOWN;
+const int DIRECTION_WEIGHTS[] = {1, 1, 1};
+//const int WEIGHT_LEFT = 3;
+//const int WEIGHT_RIGHT = 3;
+//const int WEIGHT_DOWN = 3;
+const int TOTAL_DIRECTION_WEIGHT = DIRECTION_WEIGHTS[0] + DIRECTION_WEIGHTS[1] + DIRECTION_WEIGHTS[2];//Left, right, down
+const int BLOCK_WEIGHTS[] = {10, 20, 5, 4, 1};
+const int TOTAL_BLOCK_WEIGHT = BLOCK_WEIGHTS[0] + BLOCK_WEIGHTS[1] + BLOCK_WEIGHTS[2] + BLOCK_WEIGHTS[3] + BLOCK_WEIGHTS[4];
 const int BRANCH_LENGTH = 3;
 const int AI_WAIT_MS = 1000;
 const int startButtonAppears = 1000;
-const int chanceOfNormalBlock = 95;
+const int NUM_BLOCK_TYPES = 9;
 enum MoveResult {
     MOVE_BLOCKED,
     MOVE_SUCCESS_BLOCK,

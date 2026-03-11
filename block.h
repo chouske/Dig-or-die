@@ -5,8 +5,8 @@ enum BlockType {
     EMPTY = 0,
     DIRT = 1,
     STONE = 2,
-    IRON_ORE = 3,
-    GOLD_ORE = 4,
+    IRON = 3,
+    GOLD = 4,
     BEDROCK = 5,
     FENCE = 6,
     LEGENDARY = 7,
@@ -17,11 +17,12 @@ class block {
     public:
         block();
         int destroy();
-        void settype(BlockType t);
+        void settype(BlockType t, SDL_Texture *tt);
         BlockType gettype() const;
         void render(SDL_Renderer *renderer, float x, float y, float size) const;
     private:
         BlockType type;
         SDL_Keycode key = SDLK_UNKNOWN;
         bool destroyed = false;
+        SDL_Texture *texture;
 };

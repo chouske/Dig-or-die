@@ -1,6 +1,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3_mixer/SDL_mixer.h>
 #include <SDL3_ttf/SDL_ttf.h>
+#include <SDL3/SDL_main.h>
 #include <cmath>
 #include <cstdlib>
 #include <ctime>
@@ -17,7 +18,8 @@ SDL_Renderer* renderer = nullptr;
 SDL_Window* window = nullptr;
 MIX_Mixer* mixer = nullptr;
 MIX_Track* track = nullptr;
-SDL_Texture* playertextures[4];
+SDL_Texture* blockTextures[9];
+SDL_Texture* playerTextures[4];
 SDL_Texture *titleTexture;
 SDL_Texture *startTexture;
 MIX_Audio* blockBreakSounds[] = {nullptr, nullptr};
@@ -39,7 +41,7 @@ struct NodeState {
     bool hasDown, hasLeft, hasRight;
 };
 SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT};
-const char* soundNames[] = {"Sounds/blockBreak1.wav", "Sounds/blockBreak2.wav"};
+const char* soundNames[] = {"sounds/blockBreak1.wav", "sounds/blockBreak2.wav"};
 unordered_map<SDL_Keycode, SDL_Texture*> keyTextures;
 enum progress {
     START,
@@ -64,6 +66,24 @@ bool inBounds(int x, int y, int minX, int maxX, int minY, int maxY) {
 }
 int getRandom(int lower, int upper){
     return (rand() % (upper+1-lower)) + lower;
+}
+BlockType generateBlock(){
+    int randnum = getRandom(0, TOTAL_BLOCK_WEIGHT-1);
+    if(randnum < BLOCK_WEIGHTS[0]){//Dirt
+        return DIRT;
+    }
+    if(randnum < (BLOCK_WEIGHTS[0] + BLOCK_WEIGHTS[1])){//Stone
+        return STONE;
+    }
+    if(randnum < (BLOCK_WEIGHTS[0] + BLOCK_WEIGHTS[1] + BLOCK_WEIGHTS[2])){//Iron
+        return IRON;
+    }
+    if(randnum < (BLOCK_WEIGHTS[0] + BLOCK_WEIGHTS[1] + BLOCK_WEIGHTS[2] + BLOCK_WEIGHTS[3])){//Gold
+        return GOLD;
+    }
+    else{//Legendary
+        return LEGENDARY;
+    }
 }
 void drawPlayer(GameState &state){
     state.myPlayer.render(renderer, cellSize, state.myPlayer.y);
@@ -223,12 +243,8 @@ void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int m
             else{
                 break;
             }
-            if((getRandom(0, 99)) < chanceOfNormalBlock){
-                blocks[PATH_Y][PATH_X].settype(BlockType(getRandom(1, 4)));
-            }
-            else{
-                blocks[PATH_Y][PATH_X].settype(LEGENDARY);
-            }
+            BlockType type = generateBlock();
+            blocks[PATH_Y][PATH_X].settype(type, blockTextures[type]);
         }
     }
     else{//Right
@@ -240,28 +256,20 @@ void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int m
             else{
                 break;
             }
-            if((getRandom(0, 99)) < chanceOfNormalBlock){
-                blocks[PATH_Y][PATH_X].settype(BlockType(getRandom(1, 4)));
-            }
-            else{
-                blocks[PATH_Y][PATH_X].settype(LEGENDARY);
-            }
+            BlockType type = generateBlock();
+            blocks[PATH_Y][PATH_X].settype(type, blockTextures[type]);
         }
     }
     for(int i = 0; i < maxLength; i++){
-        if((getRandom(0, 99)) < chanceOfNormalBlock){
-            blocks[PATH_Y][PATH_X].settype(BlockType(getRandom(1, 4)));
-        }
-        else{
-            blocks[PATH_Y][PATH_X].settype(LEGENDARY);
-        }
-        int randnum = getRandom(0, TOTAL_WEIGHT-1);
-        if(randnum < WEIGHT_LEFT){//Left
+        BlockType type = generateBlock();
+        blocks[PATH_Y][PATH_X].settype(type, blockTextures[type]);
+        int randnum = getRandom(0, TOTAL_DIRECTION_WEIGHT-1);
+        if(randnum < DIRECTION_WEIGHTS[0]){//Left
             if(PATH_X > 0){
                 PATH_X--;
             }
         }
-        else if(randnum < WEIGHT_LEFT + WEIGHT_RIGHT){//Right
+        else if(randnum < (DIRECTION_WEIGHTS[0] + DIRECTION_WEIGHTS[1])){//Right
             if(PATH_X < (GRID_X-1)){
                 PATH_X++;
             }
@@ -275,23 +283,19 @@ void generatePath(vector<vector<block>>& blocks, int startY, int maxDepth){//Sta
     int PATH_X = getRandom(0, GRID_X-1); //Make random
     int PATH_Y = startY;
     while(PATH_Y <= maxDepth){
-        if((getRandom(0, 99)) < chanceOfNormalBlock){
-            blocks[PATH_Y][PATH_X].settype(BlockType(getRandom(1, 4)));
-        }
-        else{
-            blocks[PATH_Y][PATH_X].settype(LEGENDARY);
-        }
+        BlockType type = generateBlock();
+        blocks[PATH_Y][PATH_X].settype(type, blockTextures[type]);
         if(getRandom(0, 9) == 0){
             generateBranch(blocks, PATH_X, PATH_Y, BRANCH_LENGTH);
 
         }
-        int randnum = getRandom(0, TOTAL_WEIGHT-1);
-        if(randnum < WEIGHT_LEFT){//Left
+        int randnum = getRandom(0, TOTAL_DIRECTION_WEIGHT-1);
+        if(randnum < DIRECTION_WEIGHTS[0]){//Left
             if(PATH_X > 0){
                 PATH_X--;
             }
         }
-        else if(randnum < WEIGHT_LEFT + WEIGHT_RIGHT){//Right
+        else if(randnum < (DIRECTION_WEIGHTS[0] + DIRECTION_WEIGHTS[1])){//Right
             if(PATH_X < (GRID_X-1)){
                 PATH_X++;
             }
@@ -307,22 +311,22 @@ void blockTypeSetup(vector<vector<block>>& blocks){
     for(int row = 0; row < TOTAL_Y; row++){
         for(int col = 0; col < TOTAL_X; col++){
             if(row < (GROUND_START_Y-1)){
-                blocks[row][col].settype(EMPTY);
+                blocks[row][col].settype(EMPTY, blockTextures[EMPTY]);
             }
             else if(row == (GROUND_START_Y-1)){
-                blocks[row][col].settype(FENCE);
+                blocks[row][col].settype(FENCE, blockTextures[FENCE]);
             }
             else if(row < (TOTAL_Y-LAVA_HEIGHT)){
-                blocks[row][col].settype(BEDROCK);
+                blocks[row][col].settype(BEDROCK, blockTextures[BEDROCK]);
             }
             else{
-                blocks[row][col].settype(LAVA);
+                blocks[row][col].settype(LAVA, blockTextures[LAVA]);
             }
         }
     }
 }
 void loadtextures(){
-    const char *keyFileNames[] = {"Textures/upBlock.bmp", "Textures/downBlock.bmp", "Textures/leftBlock.Bmp", "Textures/rightBlock.bmp"};
+    const char *keyFileNames[] = {"textures/upBlock.bmp", "textures/downBlock.bmp", "textures/leftBlock.Bmp", "textures/rightBlock.bmp"};
     for(int i = 0; i < NUM_KEYS; i++){
         SDL_Texture* keyicon = nullptr;
         SDL_Surface *keysurface = SDL_LoadBMP(keyFileNames[i]);
@@ -330,10 +334,16 @@ void loadtextures(){
         keyTextures[keys[i]] = keyicon;
         SDL_DestroySurface(keysurface);
     }
-    const char *playerFileNames[] = {"Textures/alien.bmp", "Textures/alien2.bmp", "Textures/alien3.bmp", "Textures/alien4.bmp"};
+    const char *playerFileNames[] = {"textures/alien.bmp", "textures/alien2.bmp", "textures/alien3.bmp", "textures/alien4.bmp"};
     for(int i = 0; i < 1+NUM_AI_PLAYERS; i++){
         SDL_Surface *surface = SDL_LoadBMP(playerFileNames[i]);
-        playertextures[i] = SDL_CreateTextureFromSurface(renderer, surface);
+        playerTextures[i] = SDL_CreateTextureFromSurface(renderer, surface);
+        SDL_DestroySurface(surface);
+    }
+    const char *blockFileNames[] = {"textures/blocks/empty.bmp", "textures/blocks/dirt.bmp", "textures/blocks/stone.bmp", "textures/blocks/iron.bmp", "textures/blocks/gold.bmp", "textures/blocks/bedrock.bmp", "textures/blocks/fence.bmp", "textures/blocks/legendary.bmp", "textures/blocks/lava.bmp"} ;
+    for(int i = 0; i < 1+NUM_BLOCK_TYPES; i++){
+        SDL_Surface *surface = SDL_LoadBMP(blockFileNames[i]);
+        blockTextures[i] = SDL_CreateTextureFromSurface(renderer, surface);
         SDL_DestroySurface(surface);
     }
     SDL_Surface *titleSurface = SDL_LoadBMP("Textures/title.bmp");
@@ -531,11 +541,11 @@ void resetGame(GameState &state){
     state.flyingArrows.clear();
     state.blocks.assign(TOTAL_Y, vector<block>(GRID_X));
     blockTypeSetup(state.blocks);
-    state.myPlayer = player(false, PLAYER_START_X, PLAYER_START_Y, playertextures[0]);
+    state.myPlayer = player(false, PLAYER_START_X, PLAYER_START_Y, playerTextures[0]);
     state.aiPlayers.clear();
     state.aiStacks.clear();
     for(int i = 0; i < NUM_AI_PLAYERS; i++){
-        state.aiPlayers.push_back(player(true, PLAYER_START_X+1+i, PLAYER_START_Y, playertextures[i+1]));
+        state.aiPlayers.push_back(player(true, PLAYER_START_X+1+i, PLAYER_START_Y, playerTextures[i+1]));
         vector<NodeState> newStack;
         newStack.push_back(NodeState{PLAYER_START_X + 1 + i, PLAYER_START_Y, false, false, false});
         state.aiStacks.push_back(newStack);
@@ -639,10 +649,11 @@ int main(int argc, char* argv[]) {
         SDL_Delay(16);
     }
     for(int i = 0; i < 1+NUM_AI_PLAYERS; i++){
-        SDL_DestroyTexture(playertextures[i]);
+        SDL_DestroyTexture(playerTextures[i]);
     }
-
-    //SDL_DestroyTexture(uparrow);
+    for(int i = 0; i < 1+NUM_BLOCK_TYPES; i++){
+        SDL_DestroyTexture(blockTextures[i]);
+    }
     for(int i = 0; i < NUM_KEYS; i++){
     SDL_DestroyTexture(keyTextures[keys[i]]);  // Use keys[i], not i
     }
