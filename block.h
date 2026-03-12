@@ -15,9 +15,10 @@ enum BlockType {
 const int BLOCK_POINTS[] = {0, 1, 1, 2, 3, 0, 0, 10, 0};
 class block {
     public:
+        static SDL_Texture* textures[9];
         block();
         int destroy();
-        void settype(BlockType t, SDL_Texture *tt);
+        void settype(BlockType t);
         BlockType gettype() const;
         void render(SDL_Renderer *renderer, float x, float y, float size) const;
     private:

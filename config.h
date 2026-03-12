@@ -22,7 +22,7 @@ const int DIRECTION_WEIGHTS[] = {1, 1, 1};
 //const int WEIGHT_RIGHT = 3;
 //const int WEIGHT_DOWN = 3;
 const int TOTAL_DIRECTION_WEIGHT = DIRECTION_WEIGHTS[0] + DIRECTION_WEIGHTS[1] + DIRECTION_WEIGHTS[2];//Left, right, down
-const int BLOCK_WEIGHTS[] = {10, 20, 5, 4, 1};
+const int BLOCK_WEIGHTS[] = {2, 28, 5, 4, 1};
 const int TOTAL_BLOCK_WEIGHT = BLOCK_WEIGHTS[0] + BLOCK_WEIGHTS[1] + BLOCK_WEIGHTS[2] + BLOCK_WEIGHTS[3] + BLOCK_WEIGHTS[4];
 const int BRANCH_LENGTH = 3;
 const int AI_WAIT_MS = 1000;
@@ -34,3 +34,4 @@ enum MoveResult {
     MOVE_SUCCESS_EMPTY,
     MOVE_MULTI_HIT
 };
+
