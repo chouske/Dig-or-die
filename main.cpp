@@ -30,9 +30,9 @@ Uint64 startButtonTime = 0;
 float startButtonWidth = 0, startButtonHeight = 0, startButtonX = 0, startButtonY = 0;
 float restartButtonWidth = 0, restartButtonHeight = 0, restartButtonX = 0, restartButtonY = 0;
 float curTitleY = 0;
-bool fingerdown = false;
+bool hasmovedthistouch = false;
 int whoWon;
-float cellSize = 19.5;
+float cellSize = INITIAL_WINDOW_WIDTH / GRID_X;
 float logicalHeight = GRID_Y * cellSize;
 float logicalWidth = GRID_X * cellSize;
 struct NodeState {
@@ -79,6 +79,9 @@ BlockType generateBlock(){
     }
     if(randnum < (BLOCK_WEIGHTS[0] + BLOCK_WEIGHTS[1] + BLOCK_WEIGHTS[2] + BLOCK_WEIGHTS[3])){//Gold
         return GOLD;
+    }
+    if(randnum < (BLOCK_WEIGHTS[0] + BLOCK_WEIGHTS[1] + BLOCK_WEIGHTS[2] + BLOCK_WEIGHTS[3] + BLOCK_WEIGHTS[4])){//Gravel
+        return GRAVEL;
     }
     else{//Legendary
         return LEGENDARY;
@@ -154,20 +157,20 @@ void drawHud(GameState &state){
     Uint64 whatMilliseconds = elapsed%1000;
     //float rightX = logicalWidth - GAP_X - (6*cellSize); 
     string timeText = to_string(whatMinutes) + ":" + to_string(whatSeconds) + ":" + to_string(whatMilliseconds);
-    string pointstext = "Points: " + to_string(state.myPlayer.points);
+    //string pointstext = "Points: " + to_string(state.myPlayer.points);
     if(state.gameProgress != WINNER){
-        float height = drawSomeText(pointstext, font, 0, 0);
-        drawSomeText(timeText, font, 0, height);
+        //float height = drawSomeText(pointstext, font, 0, 0);
+        drawSomeText(timeText, font, 0, 0);
     }
     else{
         string winnerText = "Player " + to_string(whoWon) + " wins!";
-        int winTextHeight = drawSomeText(winnerText, font, (logicalWidth/3.0f), (logicalHeight/3.0f));
-        int winPointsHeight = drawSomeText(pointstext, font, (logicalWidth/3.0f), (logicalHeight/3.0f) + winTextHeight);
-        int winTimerHeight = drawSomeText(timeText, font, (logicalWidth/3.0f), (logicalHeight/3.0f)+winTextHeight+winPointsHeight);
+        int winTextHeight = drawSomeText(winnerText, font, (logicalWidth/8.0f), (logicalHeight/3.0f));
+        //int winPointsHeight = drawSomeText(pointstext, font, (logicalWidth/3.0f), (logicalHeight/3.0f) + winTextHeight);
+        int winTimerHeight = drawSomeText(timeText, font, (logicalWidth/4.0f), (logicalHeight/3.0f)+winTextHeight);
         restartButtonWidth = logicalWidth / 4.0f;
         restartButtonHeight = logicalHeight / 16.0f;
         restartButtonX = (logicalWidth - restartButtonWidth) / 2;
-        restartButtonY = (logicalHeight/3.0f) + winTextHeight + winPointsHeight + (winTimerHeight)*2;
+        restartButtonY = (logicalHeight/3.0f) + winTextHeight + (winTimerHeight)*1.5;
         SDL_FRect restartRect = {restartButtonX, restartButtonY, restartButtonWidth, restartButtonHeight};
         SDL_RenderTexture(renderer, startTexture, NULL, &restartRect);
     }
@@ -274,7 +277,9 @@ void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int m
             }
         }
         else{
-            PATH_Y++;
+            if(PATH_Y < (TOTAL_Y - LAVA_HEIGHT - 1)){
+                PATH_Y++;
+            }
         }
     }
 }
@@ -315,6 +320,9 @@ void blockTypeSetup(vector<vector<block>>& blocks){
             else if(row == (GROUND_START_Y-1)){
                 blocks[row][col].settype(FENCE);
             }
+            else if(row == GROUND_START_Y){
+                blocks[row][col].settype(DIRT);
+            }
             else if(row < (TOTAL_Y-LAVA_HEIGHT)){
                 blocks[row][col].settype(BEDROCK);
             }
@@ -325,7 +333,7 @@ void blockTypeSetup(vector<vector<block>>& blocks){
     }
 }
 void loadtextures(){
-    const char *keyFileNames[] = {"textures/upBlock.bmp", "textures/downBlock.bmp", "textures/leftBlock.Bmp", "textures/rightBlock.bmp"};
+    const char *keyFileNames[] = {"textures/arrows/upBlock.bmp", "textures/arrows/downBlock.bmp", "textures/arrows/leftBlock.Bmp", "textures/arrows/rightBlock.bmp"};
     for(int i = 0; i < NUM_KEYS; i++){
         SDL_Texture* keyicon = nullptr;
         SDL_Surface *keysurface = SDL_LoadBMP(keyFileNames[i]);
@@ -333,16 +341,17 @@ void loadtextures(){
         keyTextures[keys[i]] = keyicon;
         SDL_DestroySurface(keysurface);
     }
-    const char *playerFileNames[] = {"textures/alien.bmp", "textures/alien2.bmp", "textures/alien3.bmp", "textures/alien4.bmp"};
+    const char *playerFileNames[] = {"textures/players/player2.bmp", "textures/alien2.bmp", "textures/alien3.bmp", "textures/alien4.bmp"};
     for(int i = 0; i < 1+NUM_AI_PLAYERS; i++){
         SDL_Surface *surface = SDL_LoadBMP(playerFileNames[i]);
         playerTextures[i] = SDL_CreateTextureFromSurface(renderer, surface);
         SDL_DestroySurface(surface);
     }
-    const char *blockFileNames[] = {"textures/blocks/empty.bmp", "textures/blocks/dirt.bmp", "textures/blocks/stone.bmp", "textures/blocks/iron.bmp", "textures/blocks/gold.bmp", "textures/blocks/bedrock.bmp", "textures/blocks/fence.bmp", "textures/blocks/legendary.bmp", "textures/blocks/lava.bmp"} ;
-    for(int i = 0; i < 1+NUM_BLOCK_TYPES; i++){
+    const char *blockFileNames[] = {"textures/blocks/empty.bmp", "textures/blocks/dirt.bmp", "textures/blocks/stone.bmp", "textures/blocks/iron.bmp", "textures/blocks/gold.bmp", "textures/blocks/bedrock.bmp", "textures/blocks/fence.bmp", "textures/blocks/legendary.bmp", "textures/blocks/lava.bmp", "textures/blocks/underground.bmp", "textures/blocks/gravel.bmp"} ;
+    for(int i = 0; i < NUM_BLOCK_TYPES; i++){
         SDL_Surface *surface = SDL_LoadBMP(blockFileNames[i]);
         block::textures[i] = SDL_CreateTextureFromSurface(renderer, surface);
+        SDL_SetTextureScaleMode(block::textures[i], SDL_SCALEMODE_NEAREST);
         SDL_DestroySurface(surface);
     }
     SDL_Surface *titleSurface = SDL_LoadBMP("Textures/title.bmp");
@@ -382,7 +391,7 @@ void loadFont(){
         SDL_Log("TTF_Init failed: %s", SDL_GetError());
         return;
     }
-    font = TTF_OpenFont("C:/Windows/Fonts/comic.ttf", fontSize);
+    font = TTF_OpenFont("fonts/comicz.ttf", fontSize);
     if (!font) {
         SDL_Log("Failed to load font: %s", SDL_GetError());
     }
@@ -408,7 +417,7 @@ void updateAI(GameState &state){
             if(!stack.back().hasDown && inBounds(x, y+1, 0, GRID_X, 0, TOTAL_Y) && (state.blocks[y+1][x].gettype() != BEDROCK) && ((prevNode.x != (x)) || (prevNode.y != (y+1)))) {
                 BlockType wasType = state.blocks[y+1][x].gettype();
                 MoveResult res = aiPlayer.move(0, 1, state.blocks);
-                if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_EMPTY)){
+                if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
                     stack.back().hasDown = true;
                     stack.push_back(NodeState{ aiPlayer.x, aiPlayer.y, false, false, false });
                     //SDL_Log("New Node: %d, %d\n", aiPlayer.x, aiPlayer.y);
@@ -423,7 +432,7 @@ void updateAI(GameState &state){
             else if(!stack.back().hasLeft && inBounds(x-1, y, 0, GRID_X, 0, TOTAL_Y) && (state.blocks[y][x-1].gettype() != BEDROCK) && ((prevNode.x != (x-1)) || (prevNode.y != (y)))){
                 BlockType wasType = state.blocks[y][x-1].gettype();
                 MoveResult res = aiPlayer.move(-1, 0, state.blocks);
-                if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_EMPTY)){
+                if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
                     stack.back().hasLeft = true;
                     stack.push_back(NodeState{ aiPlayer.x, aiPlayer.y, false, false, false });
                     //SDL_Log("New Node: %d, %d\n", aiPlayer.x, aiPlayer.y);
@@ -437,7 +446,7 @@ void updateAI(GameState &state){
             else if(!stack.back().hasRight && inBounds(x+1, y, 0, GRID_X, 0, TOTAL_Y) && (state.blocks[y][x+1].gettype() != BEDROCK) && ((prevNode.x != (x+1)) || (prevNode.y != (y)))){
                 BlockType wasType = state.blocks[y][x+1].gettype();
                 MoveResult res = aiPlayer.move(1, 0, state.blocks);
-                if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_EMPTY)){
+                if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
                     stack.back().hasRight = true;
                     stack.push_back(NodeState{ aiPlayer.x, aiPlayer.y, false, false, false });
                     //SDL_Log("New Node: %d, %d\n", aiPlayer.x, aiPlayer.y);
@@ -452,7 +461,7 @@ void updateAI(GameState &state){
                 int oldX = stack[stack.size() - 2].x;
                 int oldY = stack[stack.size() - 2].y;
                 MoveResult res = aiPlayer.move(oldX - x, oldY - y, state.blocks);
-                if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_EMPTY)){
+                if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
                     stack.pop_back(); 
                 }
             }
@@ -502,7 +511,7 @@ void handleMove(GameState &state, SDL_Keycode curkey){
     if(moved){
         int targetX = state.myPlayer.x + right;
         int targetY = state.myPlayer.y + down;
-        BlockType wasType = EMPTY;
+        BlockType wasType = UNDERGROUND;
         if(inBounds(targetX, targetY, 0, GRID_X, PLAYER_START_Y, TOTAL_Y)) {
             wasType= state.blocks[targetY][targetX].gettype();
         }
@@ -514,7 +523,7 @@ void handleMove(GameState &state, SDL_Keycode curkey){
             MIX_SetTrackAudio(track, blockBreakSounds[getRandom(0,1)]);
             MIX_PlayTrack(track, 0);
             if(wasType == LAVA){
-                whoWon = 1;
+                whoWon = 1; //Actual player won!
                 state.gameProgress = WINNER;
                 finalTime = SDL_GetTicks();
             }
@@ -534,6 +543,7 @@ void handleMove(GameState &state, SDL_Keycode curkey){
             }
         }
     }
+    hasmovedthistouch = true;
 }
 void resetGame(GameState &state){
     state.gameProgress = START;
@@ -550,7 +560,7 @@ void resetGame(GameState &state){
         state.aiStacks.push_back(newStack);
     }
     for(int z = 0; z < NUM_PATHS_GUARANTEED; z++){
-        generatePath(state.blocks, PLAYER_START_Y + 1, TOTAL_Y - LAVA_HEIGHT - 1);
+        generatePath(state.blocks, PLAYER_START_Y + 2, TOTAL_Y - LAVA_HEIGHT - 1);
     }
     for(int i = 3; i > 0; i--) {//Shuffle
         int j = getRandom(0, i);
@@ -573,6 +583,7 @@ void handleFingerDown(GameState &state, SDL_Event event){
     if((state.gameProgress == START) && inBounds(pressX, pressY, startButtonX, startButtonX + startButtonWidth, startButtonY, startButtonY + startButtonHeight) && ((SDL_GetTicks() - startButtonTime) >= startButtonAppears)){//Start playing the game
         state.gameProgress = PLAYING;
         startTime = SDL_GetTicks();
+        hasmovedthistouch = true;
     }
     else if((state.gameProgress == WINNER) && inBounds(pressX, pressY, restartButtonX, restartButtonX + restartButtonWidth, restartButtonY, restartButtonY + restartButtonHeight)){
         resetGame(state);
@@ -581,7 +592,7 @@ void handleFingerDown(GameState &state, SDL_Event event){
 int main(int argc, char* argv[]) {
     SDL_Init(SDL_INIT_VIDEO);
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
-    window = SDL_CreateWindow("My Game", INITIAL_WINDOW_WIDTH, INITIAL_WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE);
+    window = SDL_CreateWindow("Dig or Die", INITIAL_WINDOW_WIDTH, INITIAL_WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, NULL);
     SDL_SetRenderLogicalPresentation(renderer, logicalWidth, logicalHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     loadAll();
@@ -599,7 +610,7 @@ int main(int argc, char* argv[]) {
                 running = false;
             }
             if(event.type == SDL_EVENT_FINGER_UP){
-                fingerdown = false;
+                hasmovedthistouch = false;
             }
             if(event.type == SDL_EVENT_FINGER_DOWN){
                 handleFingerDown(state, event);
@@ -633,10 +644,9 @@ int main(int argc, char* argv[]) {
                             curkey = SDLK_UP;
                         }
                     }
-                    if(fingerdown == false){
+                    if(hasmovedthistouch == false){
                         handleMove(state, curkey);
                     }
-                    fingerdown = true;
                 }
             }
         }

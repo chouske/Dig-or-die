@@ -5,6 +5,11 @@
 #include "config.h"
 class player {
     public:
+        enum Direction {
+            LEFT,
+            RIGHT
+        };
+        Direction dir = LEFT;
         player();
         player(bool isAi, int startX, int startY, SDL_Texture *t);
         void render(SDL_Renderer *renderer, float cellSize, int cameraY);
