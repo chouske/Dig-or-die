@@ -1,8 +1,7 @@
-Make sure player can only go upward if connected to a wall
 Text size, will it scale? Do I need to change this somehow/its fixed left right positioning right now?
-Timer value before pressing play, what is it? Currently a random undefined number, bad memory
 Metal noise when hit rock but it doesn't break
 Paths or solely branches and pits are generating into lava?
 AI Points?
-Button press on main menu counting as a movement too
 Fix draw arrows?
+Updateall() updates players, ai, moves ai code to AI
+Players stacked on each other

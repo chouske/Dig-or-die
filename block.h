@@ -1,6 +1,5 @@
 #pragma once
 #include <SDL3/SDL.h>
-
 enum BlockType {
     EMPTY = 0,
     DIRT = 1,
@@ -30,3 +29,4 @@ class block {
         SDL_Texture *texture;
         double angle = 0;
 };
+bool inBounds(int x, int y, int minX, int maxX, int minY, int maxY);

@@ -8,7 +8,6 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include <random>
 #include <unordered_map>
 #include "block.h"
 #include "player.h"
@@ -18,7 +17,6 @@ SDL_Renderer* renderer = nullptr;
 SDL_Window* window = nullptr;
 MIX_Mixer* mixer = nullptr;
 MIX_Track* track = nullptr;
-SDL_Texture* playerTextures[4];
 SDL_Texture *titleTexture;
 SDL_Texture *startTexture;
 MIX_Audio* blockBreakSounds[] = {nullptr, nullptr};
@@ -60,12 +58,6 @@ struct GameState{
     vector<player> aiPlayers;
     vector<vector<NodeState>> aiStacks;
 };
-bool inBounds(int x, int y, int minX, int maxX, int minY, int maxY) {
-    return ((x >= minX) && (x < maxX) && (y >= minY) && (y < maxY));
-}
-int getRandom(int lower, int upper){
-    return (rand() % (upper+1-lower)) + lower;
-}
 BlockType generateBlock(){
     int randnum = getRandom(0, TOTAL_BLOCK_WEIGHT-1);
     if(randnum < BLOCK_WEIGHTS[0]){//Dirt
@@ -341,11 +333,16 @@ void loadtextures(){
         keyTextures[keys[i]] = keyicon;
         SDL_DestroySurface(keysurface);
     }
-    const char *playerFileNames[] = {"textures/players/player2.bmp", "textures/alien2.bmp", "textures/alien3.bmp", "textures/alien4.bmp"};
-    for(int i = 0; i < 1+NUM_AI_PLAYERS; i++){
-        SDL_Surface *surface = SDL_LoadBMP(playerFileNames[i]);
-        playerTextures[i] = SDL_CreateTextureFromSurface(renderer, surface);
-        SDL_DestroySurface(surface);
+    const char *base= "textures/players/player";
+    const char *suffixes[] = {"_stand.bmp", "_fall.bmp"};
+    for(int i = 0; i < (NUM_AI_PLAYERS + 1); i++){
+        for(int j = 0; j < 2; j++){
+            string filename = base + to_string(i+1) + suffixes[j];
+            SDL_Surface *surface = SDL_LoadBMP(filename.c_str());
+            SDL_Log("%s\n", filename.c_str());
+            player::playerTextures[i][j] = SDL_CreateTextureFromSurface(renderer, surface);
+            SDL_DestroySurface(surface);
+        }
     }
     const char *blockFileNames[] = {"textures/blocks/empty.bmp", "textures/blocks/dirt.bmp", "textures/blocks/stone.bmp", "textures/blocks/iron.bmp", "textures/blocks/gold.bmp", "textures/blocks/bedrock.bmp", "textures/blocks/fence.bmp", "textures/blocks/legendary.bmp", "textures/blocks/lava.bmp", "textures/blocks/underground.bmp", "textures/blocks/gravel.bmp"} ;
     for(int i = 0; i < NUM_BLOCK_TYPES; i++){
@@ -400,6 +397,12 @@ void loadAll(){
     loadMusic();
     loadFont();
     loadtextures();
+}
+void updatePlayers(GameState &state){\
+    state.myPlayer.update(state.blocks);
+    for(int i = 0; i < NUM_AI_PLAYERS; i++){
+        state.aiPlayers[i].update(state.blocks);
+    }
 }
 void updateAI(GameState &state){
     if(state.gameProgress != PLAYING){
@@ -550,11 +553,11 @@ void resetGame(GameState &state){
     state.flyingArrows.clear();
     state.blocks.assign(TOTAL_Y, vector<block>(GRID_X));
     blockTypeSetup(state.blocks);
-    state.myPlayer = player(false, PLAYER_START_X, PLAYER_START_Y, playerTextures[0]);
+    state.myPlayer = player(false, PLAYER_START_X, PLAYER_START_Y, 1);
     state.aiPlayers.clear();
     state.aiStacks.clear();
     for(int i = 0; i < NUM_AI_PLAYERS; i++){
-        state.aiPlayers.push_back(player(true, PLAYER_START_X+1+i, PLAYER_START_Y, playerTextures[i+1]));
+        state.aiPlayers.push_back(player(true, PLAYER_START_X+1+i, PLAYER_START_Y, i+2));
         vector<NodeState> newStack;
         newStack.push_back(NodeState{PLAYER_START_X + 1 + i, PLAYER_START_Y, false, false, false});
         state.aiStacks.push_back(newStack);
@@ -653,12 +656,15 @@ int main(int argc, char* argv[]) {
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         updateAI(state);
+        updatePlayers(state);
         drawAll(state);
         SDL_RenderPresent(renderer);
         SDL_Delay(16);
     }
-    for(int i = 0; i < 1+NUM_AI_PLAYERS; i++){
-        SDL_DestroyTexture(playerTextures[i]);
+    for(int i = 0; i < NUM_AI_PLAYERS + 1; i++){
+        for(int j = 0; j < 2; j++){
+            SDL_DestroyTexture(player::playerTextures[i][j]);
+        }
     }
     for(int i = 0; i < 1+NUM_BLOCK_TYPES; i++){
         SDL_DestroyTexture(block::textures[i]);

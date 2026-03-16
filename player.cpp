@@ -1,18 +1,20 @@
 #include "player.h"
 #include <algorithm>
 using namespace std;
+SDL_Texture* player::playerTextures[4][2] = {};
 player::player() {
     x = 0;
     y = 0;
     points = 0;
-    texture = nullptr;
+    currentTexture = nullptr;
 }
-player::player(bool isAi, int startX, int startY, SDL_Texture *t){
+player::player(bool isAi, int startX, int startY, int playerno){
     x = startX;
     y = startY;
     points = 0;
     ai = isAi;
-    texture = t;
+    whatPlayer = playerno;
+    currentTexture = playerTextures[whatPlayer-1][0];
 }
 void player::render(SDL_Renderer *renderer, float cellSize, int cameraY){
     SDL_FRect rect;
@@ -24,12 +26,11 @@ void player::render(SDL_Renderer *renderer, float cellSize, int cameraY){
         rect = {(x * cellSize), ((y-(cameraY - PLAYER_START_Y)) * cellSize), cellSize, cellSize};
         //SDL_RenderTexture(renderer, texture, NULL, &rect);
     }
-    if(dir == LEFT){
-        SDL_RenderTextureRotated(renderer, texture, NULL, &rect, 0, NULL, SDL_FLIP_NONE);   
+    SDL_FlipMode flip = SDL_FLIP_NONE;
+    if(dir == RIGHT){
+        flip = SDL_FLIP_HORIZONTAL;
     }
-    else{
-        SDL_RenderTextureRotated(renderer, texture, NULL, &rect, 0, NULL, SDL_FLIP_HORIZONTAL);   
-    }
+    SDL_RenderTextureRotated(renderer, currentTexture, NULL, &rect, 0, NULL, flip);   
 }
 MoveResult player::move(int right, int down, vector<vector<block>>& blocks){
     int newX = x + right;
@@ -59,6 +60,13 @@ MoveResult player::move(int right, int down, vector<vector<block>>& blocks){
         y = newY;
         points += blocks[newY][newX].destroy();
         return MOVE_SUCCESS_BLOCK;
+    }
+}
+void player::update(vector<vector<block>>& blocks) {
+    if(inBounds(x, y+1, 0, GRID_X, 0, TOTAL_Y) && (blocks[y+1][x].gettype() == UNDERGROUND)) {
+        currentTexture = playerTextures[whatPlayer-1][1];
+    } else {
+        currentTexture = playerTextures[whatPlayer-1][0];
     }
 }
 
