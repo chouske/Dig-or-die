@@ -6,11 +6,13 @@
 #include "util.h"
 class player {
     public:
-        static SDL_Texture* playerTextures[4][2];
+        static SDL_Texture* playerTextures[4][3];
         enum Direction {
             LEFT,
             RIGHT
         };
+        Uint64 lastmove = 0;
+        Uint64 lastanimmove = 0;
         Direction dir = LEFT;
         player();
         player(bool isAi, int startX, int startY, int playerno);
@@ -21,4 +23,5 @@ class player {
         int whatPlayer;
         bool ai;
         SDL_Texture *currentTexture;
+        float shrink = 1;
 };

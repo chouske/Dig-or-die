@@ -334,12 +334,11 @@ void loadtextures(){
         SDL_DestroySurface(keysurface);
     }
     const char *base= "textures/players/player";
-    const char *suffixes[] = {"_stand.bmp", "_fall.bmp"};
+    const char *suffixes[] = {"_stand.bmp", "_fall.bmp", "_dig.bmp"};
     for(int i = 0; i < (NUM_AI_PLAYERS + 1); i++){
-        for(int j = 0; j < 2; j++){
+        for(int j = 0; j < 3; j++){
             string filename = base + to_string(i+1) + suffixes[j];
             SDL_Surface *surface = SDL_LoadBMP(filename.c_str());
-            SDL_Log("%s\n", filename.c_str());
             player::playerTextures[i][j] = SDL_CreateTextureFromSurface(renderer, surface);
             SDL_DestroySurface(surface);
         }
@@ -388,7 +387,7 @@ void loadFont(){
         SDL_Log("TTF_Init failed: %s", SDL_GetError());
         return;
     }
-    font = TTF_OpenFont("fonts/comicz.ttf", fontSize);
+    font = TTF_OpenFont("fonts/PRESSSTART.ttf", fontSize);
     if (!font) {
         SDL_Log("Failed to load font: %s", SDL_GetError());
     }
@@ -471,10 +470,15 @@ void updateAI(GameState &state){
         }
     }
 }
+void updateAll(GameState &state){
+    updatePlayers(state);
+    updateAI(state);
+}
 void spawnFlyingArrow(GameState &state, int targetX, int targetY, SDL_Keycode curkey){           
     FlyingArrow newArrow;
+    int downDistance = state.myPlayer.y - PLAYER_START_Y;
     newArrow.x = (targetX * cellSize);
-    newArrow.y = ((targetY - min(GRID_Y, (state.myPlayer.y - PLAYER_START_Y))) * cellSize);
+    newArrow.y = ((targetY - downDistance) * cellSize);   
     newArrow.startTime = SDL_GetTicks();
     newArrow.whichKey = keyTextures[curkey];
     int dx, dy;
@@ -593,6 +597,26 @@ void handleFingerDown(GameState &state, SDL_Event event){
     }
 }
 int main(int argc, char* argv[]) {
+    /*string s = "hellolle";
+    int total = s.length();
+    for(int start = 0; start < (s.length()-1); start++){
+        for(int end = (start+1); end < s.length(); end++){
+            SDL_Log("start: %d end: %d\n", start, end);
+            bool ispal = true;
+            int len = end-start+1;
+            for(int i = start; i < (start+(len/2)); i++){
+                SDL_Log("%d\n", i);
+                int j = end - (i - start); // mirror index
+                if(s[i] != s[end-i]){
+                    ispal = false;
+                }
+            }
+            if(ispal == true){
+                total = total + 1;
+            }
+        }
+    }
+    SDL_Log("total: %d\n", total);*/
     SDL_Init(SDL_INIT_VIDEO);
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
     window = SDL_CreateWindow("Dig or Die", INITIAL_WINDOW_WIDTH, INITIAL_WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE);
@@ -607,7 +631,7 @@ int main(int argc, char* argv[]) {
     /*for(int z = 0; z < NUM_PATHS_FAKE; z++){
         generatePath(state.blocks, PLAYER_START_Y + 1, PLAYER_START_Y + 1 + 4);
     }*/
-    while (running) {
+    while (running) { 
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
@@ -655,8 +679,7 @@ int main(int argc, char* argv[]) {
         }
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
-        updateAI(state);
-        updatePlayers(state);
+        updateAll(state);
         drawAll(state);
         SDL_RenderPresent(renderer);
         SDL_Delay(16);
