@@ -27,7 +27,8 @@ Uint64 finalTime = 0;
 Uint64 startButtonTime = 0;
 float startButtonWidth = 0, startButtonHeight = 0, startButtonX = 0, startButtonY = 0;
 float restartButtonWidth = 0, restartButtonHeight = 0, restartButtonX = 0, restartButtonY = 0;
-float curTitleY = 0;
+float tutorialButtonWidth = 0, tutorialButtonHeight = 0, tutorialButtonX = 0, tutorialButtonY = 0;
+float curTitleY;
 bool hasmovedthistouch = false;
 int whoWon;
 float cellSize = INITIAL_WINDOW_WIDTH / GRID_X;
@@ -43,7 +44,8 @@ unordered_map<SDL_Keycode, SDL_Texture*> keyTextures;
 enum progress {
     START,
     PLAYING,
-    WINNER
+    WINNER,
+    TUTORIAL
 };
 struct FlyingArrow {
     float x, y, dx, dy;
@@ -158,11 +160,11 @@ void drawHud(GameState &state){
         string winnerText = "Player " + to_string(whoWon) + " wins!";
         int winTextHeight = drawSomeText(winnerText, font, (logicalWidth/8.0f), (logicalHeight/3.0f));
         //int winPointsHeight = drawSomeText(pointstext, font, (logicalWidth/3.0f), (logicalHeight/3.0f) + winTextHeight);
-        int winTimerHeight = drawSomeText(timeText, font, (logicalWidth/4.0f), (logicalHeight/3.0f)+winTextHeight);
+        int winTimerHeight = drawSomeText(timeText, font, (logicalWidth/4.0f), (logicalHeight/3.0f)+(winTextHeight)*1.5);
         restartButtonWidth = logicalWidth / 4.0f;
         restartButtonHeight = logicalHeight / 16.0f;
         restartButtonX = (logicalWidth - restartButtonWidth) / 2;
-        restartButtonY = (logicalHeight/3.0f) + winTextHeight + (winTimerHeight)*1.5;
+        restartButtonY = (logicalHeight/3.0f) + (winTextHeight *1.5f) + (winTimerHeight * 4.0f);
         SDL_FRect restartRect = {restartButtonX, restartButtonY, restartButtonWidth, restartButtonHeight};
         SDL_RenderTexture(renderer, startTexture, NULL, &restartRect);
     }
@@ -189,14 +191,14 @@ void drawTitleScreen(GameState &state){
     if(state.gameProgress != START){
         return;
     }
-    float titleWidth = logicalWidth / 2.0f;
-    float titleHeight = logicalHeight / 8.0f;
+    float titleWidth = 1.8f * logicalWidth / 2.0f;
+    float titleHeight = 1.8f *logicalHeight / 8.0f;
     float titleX = (logicalWidth - titleWidth) / 2;
-    float titleY = (logicalHeight / 2) - 100;
+    float titleY = (logicalHeight / 2) - 200;
     SDL_FRect titleRect = {titleX, curTitleY, titleWidth, titleHeight};
     SDL_RenderTexture(renderer, titleTexture, NULL, &titleRect);
     if(curTitleY < titleY){
-        curTitleY += titleY * 10 / 234;
+        curTitleY += titleY * 30 / 234;
         return;
     }
     if(startButtonTime == 0){
@@ -207,21 +209,35 @@ void drawTitleScreen(GameState &state){
         return;
     }
     //Now draw start button
-    startButtonWidth = logicalWidth / 4.0f;
-    startButtonHeight = logicalHeight / 16.0f;
+    startButtonWidth = 2.8f * logicalWidth / 4.0f;
+    startButtonHeight = 2.8f * logicalHeight / 16.0f;
     startButtonX = (logicalWidth - startButtonWidth) / 2;
-    startButtonY = titleY + titleHeight + (logicalWidth / 10.0f);
+    startButtonY = titleY + titleHeight + (logicalHeight / 7.0f);
     SDL_FRect startRect = {startButtonX, startButtonY, startButtonWidth, startButtonHeight};
     SDL_RenderTexture(renderer, startTexture, NULL, &startRect);
+    tutorialButtonWidth = 1.0f * logicalWidth / 4.0f;
+    tutorialButtonHeight = 1.0f * logicalHeight / 16.0f;
+    tutorialButtonX = 0;
+    tutorialButtonY = 0;
+    SDL_FRect tutorialRect = {tutorialButtonX, tutorialButtonY, tutorialButtonWidth, tutorialButtonHeight};
+    SDL_RenderTexture(renderer, startTexture, NULL, &tutorialRect);
+}
+void drawTutorial(){
+
 }
 void drawAll(GameState &state){
-    drawGrid(state);
-    drawPlayer(state);
-    drawArrows(state);
-    drawHud(state);
-    updateMovingArrows(state);
-    drawMovingArrows(state);
-    drawTitleScreen(state);
+    if(state.gameProgress != TUTORIAL){
+        drawGrid(state);
+        drawPlayer(state);
+        drawArrows(state);
+        drawHud(state);
+        updateMovingArrows(state);
+        drawMovingArrows(state);
+        drawTitleScreen(state);
+    }
+    else{
+
+    }
 }
 void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int maxLength){//Start at start, maxdepth is not relative to start
     int movecounter = 0;
@@ -471,8 +487,10 @@ void updateAI(GameState &state){
     }
 }
 void updateAll(GameState &state){
-    updatePlayers(state);
-    updateAI(state);
+    if(state.gameProgress != TUTORIAL){
+        updatePlayers(state);
+        updateAI(state);
+    }
 }
 void spawnFlyingArrow(GameState &state, int targetX, int targetY, SDL_Keycode curkey){           
     FlyingArrow newArrow;
@@ -578,7 +596,7 @@ void resetGame(GameState &state){
     startTime = 0;
     finalTime = 0;
     startButtonTime = 0;
-    curTitleY = 0;
+    curTitleY = START_TITLE_Y;
 }
 void handleFingerDown(GameState &state, SDL_Event event){
     float pressX, pressY;
@@ -594,6 +612,9 @@ void handleFingerDown(GameState &state, SDL_Event event){
     }
     else if((state.gameProgress == WINNER) && inBounds(pressX, pressY, restartButtonX, restartButtonX + restartButtonWidth, restartButtonY, restartButtonY + restartButtonHeight)){
         resetGame(state);
+    }
+    else if((state.gameProgress == START) && inBounds(pressX, pressY, tutorialButtonX, tutorialButtonX + tutorialButtonWidth, tutorialButtonY, tutorialButtonY + tutorialButtonHeight)){
+        state.gameProgress = TUTORIAL;
     }
 }
 int main(int argc, char* argv[]) {
