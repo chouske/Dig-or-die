@@ -9,6 +9,7 @@
 #include <string>
 #include <algorithm>
 #include <unordered_map>
+#include <sstream>
 #include "block.h"
 #include "player.h"
 #include "config.h"
@@ -22,6 +23,7 @@ SDL_Texture *startTexture;
 MIX_Audio* blockBreakSounds[] = {nullptr, nullptr};
 MIX_Audio* blockHitSound;
 TTF_Font* font = nullptr;
+TTF_Font* smallerFont = nullptr;
 Uint64 startTime = 0; 
 Uint64 finalTime = 0;
 Uint64 startButtonTime = 0;
@@ -44,8 +46,7 @@ unordered_map<SDL_Keycode, SDL_Texture*> keyTextures;
 enum progress {
     START,
     PLAYING,
-    WINNER,
-    TUTORIAL
+    WINNER
 };
 struct FlyingArrow {
     float x, y, dx, dy;
@@ -59,6 +60,7 @@ struct GameState{
     player myPlayer;
     vector<player> aiPlayers;
     vector<vector<NodeState>> aiStacks;
+    bool tutorialMode = false;
 };
 BlockType generateBlock(){
     int randnum = getRandom(0, TOTAL_BLOCK_WEIGHT-1);
@@ -83,6 +85,11 @@ BlockType generateBlock(){
 }
 void drawPlayer(GameState &state){
     state.myPlayer.render(renderer, cellSize, state.myPlayer.y);
+}
+void drawAI(GameState &state){
+    if(state.tutorialMode){
+        return;
+    }
     for(auto &aiPlayer : state.aiPlayers) {
         if((aiPlayer.y - state.myPlayer.y) < STOP_RENDERING_AI){
             aiPlayer.render(renderer, cellSize, state.myPlayer.y);
@@ -196,7 +203,19 @@ void drawTitleScreen(GameState &state){
     float titleX = (logicalWidth - titleWidth) / 2;
     float titleY = (logicalHeight / 2) - 200;
     SDL_FRect titleRect = {titleX, curTitleY, titleWidth, titleHeight};
-    SDL_RenderTexture(renderer, titleTexture, NULL, &titleRect);
+    if(!state.tutorialMode){
+        SDL_RenderTexture(renderer, titleTexture, NULL, &titleRect);
+    }
+    else{
+        string helptext = "The goal of Dig or Die is to\nreach the bottom of the world\nSwipe the corresponding\ndirection of the block you want\nto travel to or press the\ncorresponding key(AWSD)";
+        istringstream stream(helptext);
+        string line;
+        int add = 0;
+        while(getline(stream, line, '\n')){
+            float res = drawSomeText(line, smallerFont, logicalWidth/40, (logicalHeight/4) + add);
+            add += (smallerFontSize*2);
+        }
+    }
     if(curTitleY < titleY){
         curTitleY += titleY * 30 / 234;
         return;
@@ -220,24 +239,19 @@ void drawTitleScreen(GameState &state){
     tutorialButtonX = 0;
     tutorialButtonY = 0;
     SDL_FRect tutorialRect = {tutorialButtonX, tutorialButtonY, tutorialButtonWidth, tutorialButtonHeight};
-    SDL_RenderTexture(renderer, startTexture, NULL, &tutorialRect);
-}
-void drawTutorial(){
-
+    if(!state.tutorialMode){
+        SDL_RenderTexture(renderer, startTexture, NULL, &tutorialRect);
+    }
 }
 void drawAll(GameState &state){
-    if(state.gameProgress != TUTORIAL){
-        drawGrid(state);
-        drawPlayer(state);
-        drawArrows(state);
-        drawHud(state);
-        updateMovingArrows(state);
-        drawMovingArrows(state);
-        drawTitleScreen(state);
-    }
-    else{
-
-    }
+    drawGrid(state);
+    drawPlayer(state);
+    drawAI(state);
+    drawArrows(state);
+    drawHud(state);
+    updateMovingArrows(state);
+    drawMovingArrows(state);
+    drawTitleScreen(state);
 }
 void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int maxLength){//Start at start, maxdepth is not relative to start
     int movecounter = 0;
@@ -398,7 +412,7 @@ void loadMusic(){
     blockHitSound = MIX_LoadAudio(mixer, "Sounds/blockHit.mp3", false);
     track = MIX_CreateTrack(mixer);
 }
-void loadFont(){
+void loadFonts(){
     if (!TTF_Init()) {
         SDL_Log("TTF_Init failed: %s", SDL_GetError());
         return;
@@ -407,10 +421,14 @@ void loadFont(){
     if (!font) {
         SDL_Log("Failed to load font: %s", SDL_GetError());
     }
+    smallerFont = TTF_OpenFont("fonts/PRESSSTART.ttf", smallerFontSize);
+    if (!smallerFont) {
+        SDL_Log("Failed to load font: %s", SDL_GetError());
+    }
 }
 void loadAll(){
     loadMusic();
-    loadFont();
+    loadFonts();
     loadtextures();
 }
 void updatePlayers(GameState &state){\
@@ -420,7 +438,7 @@ void updatePlayers(GameState &state){\
     }
 }
 void updateAI(GameState &state){
-    if(state.gameProgress != PLAYING){
+    if((state.gameProgress != PLAYING) || state.tutorialMode){
         return;
     }
     static Uint64 lastUpdate = 0;
@@ -487,10 +505,8 @@ void updateAI(GameState &state){
     }
 }
 void updateAll(GameState &state){
-    if(state.gameProgress != TUTORIAL){
-        updatePlayers(state);
-        updateAI(state);
-    }
+    updatePlayers(state);
+    updateAI(state);
 }
 void spawnFlyingArrow(GameState &state, int targetX, int targetY, SDL_Keycode curkey){           
     FlyingArrow newArrow;
@@ -514,7 +530,7 @@ void spawnFlyingArrow(GameState &state, int targetX, int targetY, SDL_Keycode cu
 void handleMove(GameState &state, SDL_Keycode curkey){
     bool moved = false;
     int right = 0, down = 0;
-    if(state.gameProgress != PLAYING){
+    if((state.gameProgress != PLAYING)){
         return;
     }
     if((curkey == keys[0]) || (curkey == SDLK_W)){//Up
@@ -612,9 +628,14 @@ void handleFingerDown(GameState &state, SDL_Event event){
     }
     else if((state.gameProgress == WINNER) && inBounds(pressX, pressY, restartButtonX, restartButtonX + restartButtonWidth, restartButtonY, restartButtonY + restartButtonHeight)){
         resetGame(state);
+        if(state.tutorialMode){
+            state.tutorialMode = false;
+        }
     }
     else if((state.gameProgress == START) && inBounds(pressX, pressY, tutorialButtonX, tutorialButtonX + tutorialButtonWidth, tutorialButtonY, tutorialButtonY + tutorialButtonHeight)){
-        state.gameProgress = TUTORIAL;
+        state.tutorialMode = true;
+        startTime = SDL_GetTicks();
+        hasmovedthistouch = true;
     }
 }
 int main(int argc, char* argv[]) {

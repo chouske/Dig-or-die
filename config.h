@@ -12,6 +12,7 @@ const int LAVA_HEIGHT = 4;
 const int ARROW_MOVE_SPEED = 30;
 const int chanceOfMultiBlock = 20;
 const int fontSize = 24;
+const int smallerFontSize = 12;
 const int NUM_KEYS = 4;
 const int STOP_RENDERING_AI = GRID_Y - PLAYER_START_Y;
 const int NUM_AI_PLAYERS = 3; //Max 3
