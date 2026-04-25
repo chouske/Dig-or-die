@@ -20,6 +20,8 @@ MIX_Mixer* mixer = nullptr;
 MIX_Track* track = nullptr;
 SDL_Texture *titleTexture;
 SDL_Texture *startTexture;
+SDL_Texture *backTexture;
+SDL_Texture *tutorialTexture;
 MIX_Audio* blockBreakSounds[] = {nullptr, nullptr};
 MIX_Audio* blockHitSound;
 TTF_Font* font = nullptr;
@@ -238,9 +240,14 @@ void drawTitleScreen(GameState &state){
     tutorialButtonHeight = 1.0f * logicalHeight / 16.0f;
     tutorialButtonX = 0;
     tutorialButtonY = 0;
-    SDL_FRect tutorialRect = {tutorialButtonX, tutorialButtonY, tutorialButtonWidth, tutorialButtonHeight};
+    
     if(!state.tutorialMode){
-        SDL_RenderTexture(renderer, startTexture, NULL, &tutorialRect);
+        SDL_FRect tutorialRect = {tutorialButtonX, tutorialButtonY, tutorialButtonWidth, tutorialButtonHeight};
+        SDL_RenderTexture(renderer, tutorialTexture, NULL, &tutorialRect);
+    }
+    else{
+        SDL_FRect tutorialRect = {tutorialButtonX, tutorialButtonY, tutorialButtonWidth, tutorialButtonHeight};
+        SDL_RenderTexture(renderer, backTexture, NULL, &tutorialRect);
     }
 }
 void drawAll(GameState &state){
@@ -398,6 +405,24 @@ void loadtextures(){
         SDL_Log("Failed to create title texture: %s", SDL_GetError());
     }
     SDL_DestroySurface(startSurface);
+    SDL_Surface *backSurface = SDL_LoadBMP("Textures/back.bmp");
+    if(!backSurface){
+        SDL_Log("Failed to load start: %s", SDL_GetError());
+    }
+    backTexture = SDL_CreateTextureFromSurface(renderer, backSurface);
+    if(!backTexture){
+        SDL_Log("Failed to create backtexture: %s", SDL_GetError());
+    }
+    SDL_DestroySurface(backSurface);
+    SDL_Surface *tutorialSurface = SDL_LoadBMP("Textures/tutorial.bmp");
+    if(!tutorialSurface){
+        SDL_Log("Failed to load tutorial: %s", SDL_GetError());
+    }
+    tutorialTexture = SDL_CreateTextureFromSurface(renderer, tutorialSurface);
+    if(!tutorialTexture){
+        SDL_Log("Failed to create tutorialtexture: %s", SDL_GetError());
+    }
+    SDL_DestroySurface(backSurface);
 }
 void loadMusic(){
     if (!MIX_Init()) {
@@ -632,10 +657,13 @@ void handleFingerDown(GameState &state, SDL_Event event){
             state.tutorialMode = false;
         }
     }
-    else if((state.gameProgress == START) && inBounds(pressX, pressY, tutorialButtonX, tutorialButtonX + tutorialButtonWidth, tutorialButtonY, tutorialButtonY + tutorialButtonHeight)){
+    else if((state.gameProgress == START) && inBounds(pressX, pressY, tutorialButtonX, tutorialButtonX + tutorialButtonWidth, tutorialButtonY, tutorialButtonY + tutorialButtonHeight) && (state.tutorialMode == false)){
         state.tutorialMode = true;
         startTime = SDL_GetTicks();
-        hasmovedthistouch = true;
+    }
+    else if((state.gameProgress == START) && inBounds(pressX, pressY, tutorialButtonX, tutorialButtonX + tutorialButtonWidth, tutorialButtonY, tutorialButtonY + tutorialButtonHeight) && (state.tutorialMode == true)){
+        state.tutorialMode = false;
+        resetGame(state);
     }
 }
 int main(int argc, char* argv[]) {
