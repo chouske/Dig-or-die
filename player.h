@@ -4,12 +4,13 @@
 #include "block.h"
 #include "config.h"
 #include "util.h"
+enum Action{ ACT_STAND = 0, ACT_FALL = 1, ACT_DIG = 2 };
 class player {
     public:
         static SDL_Texture* playerTextures[4][3];
         enum Direction {
-            LEFT,
-            RIGHT
+            LEFT = 0,
+            RIGHT = 1
         };
         Uint64 lastmove = 0;
         Uint64 lastanimmove = 0;
@@ -22,6 +23,6 @@ class player {
         int x, y, points;
         int whatPlayer;
         bool ai;
-        SDL_Texture *currentTexture;
+        Action currentAct = ACT_STAND;
         float shrink = 1;
 };

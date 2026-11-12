@@ -13,10 +13,10 @@ enum BlockType {
     UNDERGROUND = 9,
     GRAVEL = 10
 };
-const int BLOCK_POINTS[] = {0, 1, 1, 2, 3, 0, 0, 10, 0, 0};
+const int BLOCK_POINTS[] = {0, 1, 1, 2, 3, 0, 0, 10, 0, 0, 1};
 class block {
     public:
-        static SDL_Texture* textures[9];
+        static SDL_Texture* textures[11];
         block();
         int destroy();
         void settype(BlockType t);
@@ -26,7 +26,6 @@ class block {
         BlockType type;
         SDL_Keycode key = SDLK_UNKNOWN;
         bool destroyed = false;
-        SDL_Texture *texture;
         double angle = 0;
 };
 bool inBounds(int x, int y, int minX, int maxX, int minY, int maxY);

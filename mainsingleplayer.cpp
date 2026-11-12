@@ -55,10 +55,10 @@ struct FlyingArrow {
     Uint64 startTime;   
     SDL_Texture *whichKey;
 };
+vector<FlyingArrow> flyingArrows;
 struct GameState{
     progress gameProgress = START;
     vector<vector<block>> blocks;
-    vector<FlyingArrow> flyingArrows;
     player myPlayer;
     vector<player> aiPlayers;
     vector<vector<NodeState>> aiStacks;
@@ -180,20 +180,20 @@ void drawHud(GameState &state){
 }
 void updateMovingArrows(GameState &state){
     Uint64 currentTime = SDL_GetTicks();
-    for(int i = state.flyingArrows.size() - 1; i >= 0; i--){
-        if((currentTime - state.flyingArrows[i].startTime) > 1000) {
-            state.flyingArrows.erase(state.flyingArrows.begin() + i);
+    for(int i = flyingArrows.size() - 1; i >= 0; i--){
+        if((currentTime - flyingArrows[i].startTime) > 1000) {
+            flyingArrows.erase(flyingArrows.begin() + i);
         }
     }
 }
 void drawMovingArrows(GameState &state){
     int xOffsets[4] = {0, 1, 0, -1};
     int yOffsets[4] = {-1, 0, 1, 0};
-    for(int i = 0; i < state.flyingArrows.size(); i++){
-        state.flyingArrows[i].x += state.flyingArrows[i].dx;
-        state.flyingArrows[i].y += state.flyingArrows[i].dy;
-        SDL_FRect rect = {state.flyingArrows[i].x, state.flyingArrows[i].y, cellSize, cellSize};
-        SDL_RenderTexture(renderer, state.flyingArrows[i].whichKey, NULL, &rect);
+    for(int i = 0; i < flyingArrows.size(); i++){
+        flyingArrows[i].x += flyingArrows[i].dx;
+        flyingArrows[i].y += flyingArrows[i].dy;
+        SDL_FRect rect = {flyingArrows[i].x, flyingArrows[i].y, cellSize, cellSize};
+        SDL_RenderTexture(renderer, flyingArrows[i].whichKey, NULL, &rect);
     }
 };
 void drawTitleScreen(GameState &state){
@@ -209,7 +209,7 @@ void drawTitleScreen(GameState &state){
         SDL_RenderTexture(renderer, titleTexture, NULL, &titleRect);
     }
     else{
-        string helptext = "The goal of Dig or Die is to\nreach the bottom of the world\nSwipe the corresponding\ndirection of the block you want\nto travel to or press the\ncorresponding key(AWSD)";
+        string helptext = "The goal of Dig or Die is to\nreach the bottom of the world\nSwipe the corresponding\ndirection of the block you want\nto travel to or press the\ncorresponding arrow key";
         istringstream stream(helptext);
         string line;
         int add = 0;
@@ -550,7 +550,7 @@ void spawnFlyingArrow(GameState &state, int targetX, int targetY, SDL_Keycode cu
     }
     newArrow.dx = dx;
     newArrow.dy = dy;
-    state.flyingArrows.push_back(newArrow);
+    flyingArrows.push_back(newArrow);
 }
 void handleMove(GameState &state, SDL_Keycode curkey){
     bool moved = false;
@@ -613,7 +613,7 @@ void handleMove(GameState &state, SDL_Keycode curkey){
 }
 void resetGame(GameState &state){
     state.gameProgress = START;
-    state.flyingArrows.clear();
+    flyingArrows.clear();
     state.blocks.assign(TOTAL_Y, vector<block>(GRID_X));
     blockTypeSetup(state.blocks);
     state.myPlayer = player(false, PLAYER_START_X, PLAYER_START_Y, 1);

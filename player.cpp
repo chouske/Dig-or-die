@@ -6,7 +6,7 @@ player::player() {
     x = 0;
     y = 0;
     points = 0;
-    currentTexture = nullptr;
+    
 }
 player::player(bool isAi, int startX, int startY, int playerno){
     x = startX;
@@ -14,23 +14,15 @@ player::player(bool isAi, int startX, int startY, int playerno){
     points = 0;
     ai = isAi;
     whatPlayer = playerno;
-    currentTexture = playerTextures[whatPlayer-1][0];
 }
 void player::render(SDL_Renderer *renderer, float cellSize, int cameraY){
     SDL_FRect rect;
-    if(ai == false){
-        rect = {((x+((1-shrink)/2)) * cellSize), ((y-(y - PLAYER_START_Y)+((1-shrink)/2)) * cellSize), cellSize * shrink, cellSize * shrink};
-        //SDL_RenderTexture(renderer, texture, NULL, &rect);
-    }
-    else{
-        rect = {(x * cellSize), ((y-(cameraY - PLAYER_START_Y)) * cellSize), cellSize * shrink, cellSize * shrink};
-        //SDL_RenderTexture(renderer, texture, NULL, &rect);
-    }
+    rect = {(x * cellSize), ((y-(cameraY - PLAYER_START_Y)) * cellSize), cellSize * shrink, cellSize * shrink};
     SDL_FlipMode flip = SDL_FLIP_NONE;
     if(dir == RIGHT){
         flip = SDL_FLIP_HORIZONTAL;
     }
-    SDL_RenderTextureRotated(renderer, currentTexture, NULL, &rect, 0, NULL, flip);   
+    SDL_RenderTextureRotated(renderer, playerTextures[whatPlayer-1][currentAct], NULL, &rect, 0, NULL, flip);   
 }
 MoveResult player::move(int right, int down, vector<vector<block>>& blocks){
     int newX = x + right;
@@ -47,25 +39,20 @@ MoveResult player::move(int right, int down, vector<vector<block>>& blocks){
     if(blocks[newY][newX].gettype() == BEDROCK) {
         return MOVE_BLOCKED;
     }
-    if((blocks[newY][newX].gettype() == UNDERGROUND) || (blocks[newY][newX].gettype() == FENCE) ) {
+    if((blocks[newY][newX].gettype() == UNDERGROUND) || (blocks[newY][newX].gettype() == FENCE)){
         x = newX;
         y = newY;
         lastanimmove = SDL_GetTicks();
         return MOVE_SUCCESS_UNDERGROUND;
     }
-    if((rand() % 100) < chanceOfMultiBlock){//Multiple hits
-        lastmove = SDL_GetTicks(), lastanimmove = SDL_GetTicks();
-        currentTexture = playerTextures[whatPlayer-1][0];
-        return MOVE_MULTI_HIT;
-    }
-    else{//one hit block
+    //else{//one hit block
         x = newX;
         y = newY;
         points += blocks[newY][newX].destroy();
         lastmove = SDL_GetTicks(), lastanimmove = SDL_GetTicks();
-        currentTexture = playerTextures[whatPlayer-1][0];
+        currentAct = ACT_DIG;
         return MOVE_SUCCESS_BLOCK;
-    }
+    //}
 }
 void player::update(vector<vector<block>>& blocks) {
     Uint64 curtime = SDL_GetTicks();
@@ -82,13 +69,13 @@ void player::update(vector<vector<block>>& blocks) {
         shrink = 1;
     }
     if(((curtime - lastmove) < 300) && ((curtime - lastmove) > 75)){
-        currentTexture = playerTextures[whatPlayer-1][2]; //Digging 1
+        currentAct = ACT_DIG; //Digging 1
         return;
     }
     if(inBounds(x, y+1, 0, GRID_X, 0, TOTAL_Y) && (blocks[y+1][x].gettype() == UNDERGROUND)) {
-        currentTexture = playerTextures[whatPlayer-1][1]; //Umbrella
+        currentAct = ACT_FALL; //Umbrella
     } else {
-        currentTexture = playerTextures[whatPlayer-1][0]; //Neutral
+        currentAct = ACT_STAND; //Neutral
     }
 }
 
