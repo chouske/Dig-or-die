@@ -5,9 +5,14 @@
 #include "world.h"
 #include "config.h"
 using namespace std;
+Uint64 theTime = -1;
 void handleRequest(GameState &state, ENetEvent &event){
-    int playerID = event.packet->data[0];
-    int keyDir = event.packet->data[1];
+    if(event.packet->data[0] == CMSG_START){
+        theTime = SDL_GetTicks();
+        return;
+    }
+    int playerID = event.packet->data[1];
+    int keyDir = event.packet->data[2];
     SDL_Keycode k;
     if(keyDir == MOVE_UP) k = SDLK_W;
     else if(keyDir == MOVE_RIGHT) k = SDLK_D;
@@ -34,7 +39,6 @@ void statepacket(vector<uint8_t> &toClient, GameState &state){
 int main(void){
     int pID = 1;
     bool timerDone = false;
-    Uint64 theTime = 0;
     ENetAddress address;
     ENetHost *server;
     address.host = ENET_HOST_ANY;
@@ -54,11 +58,11 @@ int main(void){
         exit (EXIT_FAILURE);
     }
     int countDown = 3;
-    int countTimes[] = {8000, 7000, 6000, 5000}; 
+    int countTimes[] = {3000, 2000, 1000, 0}; 
     while(true){
         ENetEvent event;
         vector<uint8_t> toClient;
-        if((pID != 1) && !timerDone && ((SDL_GetTicks() - theTime) > countTimes[countDown])){   
+        if((pID != 1) && !timerDone && (theTime != -1) &&((SDL_GetTicks() - theTime) > countTimes[countDown])){   
             if(countDown-- != 0){
                 toClient.push_back((uint8_t)MSG_COUNTDOWN);
                 toClient.push_back((uint8_t)countDown);
@@ -81,7 +85,7 @@ int main(void){
                         }
                         SDL_Log("Player Joined\n");
                         if(pID == 1){
-                            theTime = SDL_GetTicks();
+                            //theTime = SDL_GetTicks();
                         }
                         else{
                             addPlayer(state);
@@ -111,7 +115,7 @@ int main(void){
                         pID = 1;
                         timerDone = false;
                         countDown = 3;
-                        theTime = 0;
+                        theTime = -1;
                         state.gameProgress = START; 
                     }
                     break;

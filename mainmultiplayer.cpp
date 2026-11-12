@@ -45,6 +45,7 @@ float logicalWidth = GRID_X * cellSize;
 int playerID;
 int countdown = -1;
 bool worldRecieved = false;
+float lobbyButtonWidth = 0, lobbyButtonHeight = 0, lobbyButtonX = 0, lobbyButtonY = 0;
 player& me(GameState &state){
     if(worldRecieved){
         return state.players[playerID-1];
@@ -145,6 +146,17 @@ void drawCountdown(){
     if(countdown != -1){
         drawSomeText(to_string(countdown).c_str(), font, logicalWidth/2.0f, logicalHeight/2.0f);
     }
+}
+void drawStartGame(GameState &state){
+    if((state.gameProgress == PLAYING) || (countdown != -1)){
+        return;
+    }
+    lobbyButtonWidth = logicalWidth / 4.0f;
+    lobbyButtonHeight = logicalHeight / 16.0f;
+    lobbyButtonX = (logicalWidth - lobbyButtonWidth) / 2;
+    lobbyButtonY = (logicalHeight/3.0f);
+    SDL_FRect lobbyRect = {lobbyButtonX, lobbyButtonY, lobbyButtonWidth, lobbyButtonHeight};
+    SDL_RenderTexture(renderer, startTexture, NULL, &lobbyRect);
 }
 void drawHud(GameState &state){
     if(state.gameProgress == START){
@@ -267,6 +279,7 @@ void drawAll(GameState &state, clientState cState){
         updateMovingArrows(state);
         drawMovingArrows(state);
         drawCountdown();
+        drawStartGame(state);
     }
 }
 void loadtextures(){
@@ -597,6 +610,11 @@ void handleFingerDown(GameState &state, SDL_Event event){
         //    state.tutorialMode = false;
         //}
     }
+    else if((cState == GAME_MP) && (playerID == 1) && inBounds(pressX, pressY, lobbyButtonX, lobbyButtonX + lobbyButtonWidth, lobbyButtonY, lobbyButtonY + lobbyButtonHeight)){
+        SDL_Log("START!");
+        vector<uint8_t> beginGame = {(uint8_t)CMSG_START};
+        sendPacket(client, beginGame, peer);
+    }
     /*else if((state.gameProgress == START) && inBounds(pressX, pressY, tutorialButtonX, tutorialButtonX + tutorialButtonWidth, tutorialButtonY, tutorialButtonY + tutorialButtonHeight) && (state.tutorialMode == false)){
         state.tutorialMode = true;
         startTime = SDL_GetTicks();
@@ -768,7 +786,7 @@ int main(int argc, char* argv[]) {
                          right--;
                     }
                     if(dir != -1){ 
-                        vector<uint8_t> moveRequest = {(uint8_t)playerID, (uint8_t)dir };
+                        vector<uint8_t> moveRequest = {(uint8_t)CMSG_MOVE, (uint8_t)playerID, (uint8_t)dir};
                         for(int i = 3; i > 0; i--) {//Shuffle
                             int j = getRandom(0, i);
                             int temp = keys[i];

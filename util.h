@@ -21,6 +21,10 @@ enum MsgType : uint8_t {
     MSG_BEGIN = 2,
     MSG_COUNTDOWN = 3
 };
+enum ClientMsg : uint8_t {
+    CMSG_MOVE = 0,
+    CMSG_START = 1
+};
 inline bool inBounds(int x, int y, int minX, int maxX, int minY, int maxY) {
     return ((x >= minX) && (x < maxX) && (y >= minY) && (y < maxY));
 }
