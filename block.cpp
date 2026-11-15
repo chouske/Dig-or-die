@@ -25,7 +25,7 @@ void block::settype(BlockType t){
 BlockType block::gettype() const{
     return type;
 }
-void block::render(SDL_Renderer *renderer, float x, float y, float size) const{
+const void block::render(SDL_Renderer *renderer, float x, float y, float size) const{
     SDL_FRect rect = {x, y, size, size};
     //SDL_RenderTexture(renderer, texture, NULL, &rect);
     SDL_RenderTextureRotated(renderer, textures[type], NULL, &rect, angle, NULL, SDL_FLIP_NONE);   

@@ -15,7 +15,7 @@ player::player(bool isAi, int startX, int startY, int playerno){
     ai = isAi;
     whatPlayer = playerno;
 }
-void player::render(SDL_Renderer *renderer, float cellSize, int cameraY){
+const void player::render(SDL_Renderer *renderer, float cellSize, int cameraY){
     SDL_FRect rect;
     rect = {(x * cellSize), ((y-(cameraY - PLAYER_START_Y)) * cellSize), cellSize * shrink, cellSize * shrink};
     SDL_FlipMode flip = SDL_FLIP_NONE;

@@ -25,6 +25,11 @@ enum ClientMsg : uint8_t {
     CMSG_MOVE = 0,
     CMSG_START = 1
 };
+struct FlyingArrow {
+    float x, y, dx, dy;
+    Uint64 startTime;   
+    SDL_Texture *whichKey;
+};
 inline bool inBounds(int x, int y, int minX, int maxX, int minY, int maxY) {
     return ((x >= minX) && (x < maxX) && (y >= minY) && (y < maxY));
 }

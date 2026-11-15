@@ -1,5 +1,6 @@
 #pragma once
 #include <SDL3/SDL.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include <vector>
 #include "block.h"
 #include "config.h"
@@ -17,7 +18,7 @@ class player {
         Direction dir = LEFT;
         player();
         player(bool isAi, int startX, int startY, int playerno);
-        void render(SDL_Renderer *renderer, float cellSize, int cameraY);
+        const void render(SDL_Renderer *renderer, float cellSize, int cameraY);
         MoveResult move(int right, int down, std::vector<std::vector<block>>& blocks);
         void update(std::vector<std::vector<block>>& blocks);
         int x, y, points;

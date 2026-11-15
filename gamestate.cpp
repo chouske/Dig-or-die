@@ -16,3 +16,9 @@ void addPlayer(GameState &state){
     state.players.push_back(player(false, PLAYER_START_X + playerno, PLAYER_START_Y, playerno));
     playerno++;
 }
+void removePlayer(GameState &state, int theID){
+    for(int i = theID; i < state.players.size(); i++){
+        state.players[i].whatPlayer--;
+    }
+    state.players.erase(state.players.begin() + (theID - 1));
+}

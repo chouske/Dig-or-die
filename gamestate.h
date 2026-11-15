@@ -17,3 +17,4 @@ struct GameState{
 }; 
 void resetGame(GameState &state);
 void addPlayer(GameState &state);
+void removePlayer(GameState &state, int theID);

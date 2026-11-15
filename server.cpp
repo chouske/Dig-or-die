@@ -80,8 +80,9 @@ int main(void){
             switch (event.type) {
                 case ENET_EVENT_TYPE_CONNECT:
                     { 
-                        if((pID >= 5) || (state.gameProgress != START) || (countDown != 3)){
+                        if((pID >= 5) || (state.gameProgress != START) || (countDown != 3)){//Can't join if it's full, already going, or countdown has started
                             enet_peer_disconnect_now(event.peer, 0);
+                            break;
                         }
                         SDL_Log("Player Joined\n");
                         if(pID == 1){
@@ -90,6 +91,7 @@ int main(void){
                         else{
                             addPlayer(state);
                         }
+                        event.peer->data = (void*)(uintptr_t)pID;
                         toClient.push_back((uint8_t)MSG_PLAYER_ID);
                         toClient.push_back((uint8_t)pID++);
                         sendPacket(server, toClient, event.peer); 
@@ -120,7 +122,40 @@ int main(void){
                     }
                     break;
                 }
-                case ENET_EVENT_TYPE_DISCONNECT: break;
+                case ENET_EVENT_TYPE_DISCONNECT://Player left game or forcible disconnect from disconnect/disconnect_later but not disconnect_now
+                    {
+                        int leftID = (int)(uintptr_t)event.peer->data;
+                        event.peer->data = NULL;
+                        if(leftID == 0) break; //DO NOT DO ANY DECREMENTING OF IDS IF REMOVING THE OLD PLAYERS FROM THE MATCH THAT JUST FINISHED 
+                        if(state.players.size() == 1){//IF 1, RESET GAME, REMOVING FINAL PLAYER WHEN IT ALWAYS EXPECTS 1 BREAKS IT
+                            resetGame(state);
+                            pID = 1; timerDone = false; countDown = 3; theTime = -1;
+                            state.gameProgress = START;
+                            break;
+                        }
+                        if(state.gameProgress == START){
+                            for(int i = leftID; i < state.players.size(); i++){//Fix player ids since somebody left the game
+                                state.players[i].x--;
+                            }
+                        }
+                        removePlayer(state, leftID);//Remove player from state.players
+                        pID = state.players.size() + 1;//Confirms next player that joins will have the correct ID 
+                        for(size_t i = 0; i < (server->peerCount); i++){//Needs to not do this DURING THE GAMEPLAY, to not change outfits.
+                            ENetPeer *p = &server->peers[i];
+                            if(p->state != ENET_PEER_STATE_CONNECTED) continue;
+                            int id = (int)(uintptr_t)p->data;
+                            if(id > leftID){
+                                id--;
+                                p->data = (void*)(uintptr_t)id;
+                                vector<uint8_t> idMsg = { (uint8_t)MSG_PLAYER_ID, (uint8_t)id };
+                                sendPacket(server, idMsg, p);
+                            }
+                        }
+                        toClient.clear();
+                        statepacket(toClient, state);
+                        sendPacket(server, toClient);
+                        break;
+                    }
                 default: break;
             }
         }

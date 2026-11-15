@@ -30,3 +30,4 @@ const int AI_WAIT_MS = 1000;
 const int startButtonAppears = 750;
 const int NUM_BLOCK_TYPES = 11;
 const int START_TITLE_Y = -175;
+inline float cellSize = INITIAL_WINDOW_WIDTH / GRID_X;
