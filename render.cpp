@@ -2,7 +2,8 @@
 #include "render.h"
 #include "config.h"
 #include "util.h"
-SDL_Renderer* renderer = nullptr;
+#include "clientState.h"
+#include "button.h"
 SDL_Window* window = nullptr;
 TTF_Font* font = nullptr;
 TTF_Font* smallerFont = nullptr;
@@ -10,8 +11,6 @@ SDL_Texture *titleTexture;
 SDL_Texture *startTexture;
 SDL_Texture *backTexture;
 SDL_Texture *tutorialTexture;
-float logicalHeight = GRID_Y * cellSize;
-float logicalWidth = GRID_X * cellSize;
 SDL_Texture *loadTex(const char *path){
     SDL_Surface *s = SDL_LoadBMP(path);
     SDL_Texture *t = SDL_CreateTextureFromSurface(renderer, s);
@@ -83,7 +82,7 @@ void drawGrid(GameState &state, int pY){
     }
 }
 void drawArrows(GameState &state, int pX, int pY, unordered_map<SDL_Keycode, SDL_Texture*>& keyTextures, SDL_Keycode keys[]){
-    if(state.gameProgress != PLAYING){
+    if((cs != GAME_MP) && (cs != GAME_SP)){
         return;
     }
     int xOffsets[4] = {0, 1, 0, -1};
@@ -104,6 +103,9 @@ void drawArrows(GameState &state, int pX, int pY, unordered_map<SDL_Keycode, SDL
     }
 }
 float drawSomeText(const string &text, TTF_Font *font, float TEXT_X, float TEXT_Y){
+    if(text.empty()){
+        return -1;
+    }
     SDL_Color white = {255, 255, 255, 255};
     SDL_Surface* textSurface = TTF_RenderText_Solid(font, text.c_str(), strlen(text.c_str()), white);
     SDL_Texture* textTexture = SDL_CreateTextureFromSurface(renderer, textSurface);
@@ -125,16 +127,9 @@ void drawMovingArrows(vector<FlyingArrow> &flyingArrows){
     }
 };
 void drawCountdown(int c){
-    if(c != -1){
+    if(c != 0){
         drawSomeText(to_string(c).c_str(), font, logicalWidth/2.0f, logicalHeight/2.0f);
     }
-}
-void drawStartGame(GameState &state, int playerID, int countdown){
-    if((state.gameProgress != START) || (countdown != -1) || (playerID != 1)){
-        return;
-    }
-    SDL_FRect lobbyRect = {lobbyButtonX, lobbyButtonY, lobbyButtonWidth, lobbyButtonHeight};
-    SDL_RenderTexture(renderer, startTexture, NULL, &lobbyRect);
 }
 void clearScreen(){
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -146,8 +141,13 @@ void getWindowSize(int &width, int &height){
 void getMouseCoordinates(float pixelX, float pixelY, float &pressX, float &pressY){
     SDL_RenderCoordinatesFromWindow(renderer, pixelX, pixelY, &pressX, &pressY);
 }
-void drawHud(GameState &state){
-    if(state.gameProgress == START){
+void drawButtons(){
+    for(int i = 0; i < buttons.size(); i++){
+        buttons[i].render();
+    }
+}
+void drawTimers(GameState &state){
+    if((cs != GAME_MP) && (cs != GAME_SP) && (cs != GAME_WINNER)){
         return;
     }
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, SDL_ALPHA_OPAQUE);
@@ -171,71 +171,25 @@ void drawHud(GameState &state){
     }
     else{
         string winnerText = "Player " + to_string(state.winner) + " wins!";
-        int winTextHeight = drawSomeText(winnerText, font, (logicalWidth/8.0f), (logicalHeight/3.0f));
+        winTextHeight = drawSomeText(winnerText, font, (logicalWidth/8.0f), (logicalHeight/3.0f));
         //int winPointsHeight = drawSomeText(pointstext, font, (logicalWidth/3.0f), (logicalHeight/3.0f) + winTextHeight);
-        int winTimerHeight = drawSomeText(timeText, font, (logicalWidth/4.0f), (logicalHeight/3.0f)+(winTextHeight)*1.5);
-        restartButtonWidth = logicalWidth / 4.0f;
-        restartButtonHeight = logicalHeight / 16.0f;
-        restartButtonX = (logicalWidth - restartButtonWidth) / 2;
-        restartButtonY = (logicalHeight/3.0f) + (winTextHeight *1.5f) + (winTimerHeight * 4.0f);
-        SDL_FRect restartRect = {restartButtonX, restartButtonY, restartButtonWidth, restartButtonHeight};
-        SDL_RenderTexture(renderer, startTexture, NULL, &restartRect);
-    }
-}
-void drawTitleScreen(GameState &state){
-    if(state.gameProgress != START){
-        return;
-    }
-    float titleWidth = 1.8f * logicalWidth / 2.0f;
-    float titleHeight = 1.8f *logicalHeight / 8.0f;
-    float titleX = (logicalWidth - titleWidth) / 2;
-    float titleY = (logicalHeight / 2) - 200;
-    SDL_FRect titleRect = {titleX, curTitleY, titleWidth, titleHeight};
-    if(!state.tutorialMode){
-        SDL_RenderTexture(renderer, titleTexture, NULL, &titleRect);
-    }
-    else{
-        string helptext = "The goal of Dig or Die is to\nreach the bottom of the world\nSwipe the corresponding\ndirection of the block you want\nto travel to or press the\ncorresponding arrow key";
-        istringstream stream(helptext);
-        string line;
-        int add = 0;
-        while(getline(stream, line, '\n')){
-            float res = drawSomeText(line, smallerFont, logicalWidth/40, (logicalHeight/4) + add);
-            add += (smallerFontSize*2);
-        }
-    }
-    if(curTitleY < titleY){
-        curTitleY += titleY * 30 / 234;
-        return;
-    }
-    if(startButtonTime == 0){
-        startButtonTime = SDL_GetTicks();
-    }
-    
-    if((SDL_GetTicks() - startButtonTime) < startButtonAppears){
-        return;
-    }
-    //Now draw start button
-    startButtonWidth = 2.8f * logicalWidth / 4.0f;
-    startButtonHeight = 2.8f * logicalHeight / 16.0f;
-    startButtonX = (logicalWidth - startButtonWidth) / 2;
-    startButtonY = titleY + titleHeight + (logicalHeight / 7.0f);
-    SDL_FRect startRect = {startButtonX, startButtonY, startButtonWidth, startButtonHeight};
-    SDL_RenderTexture(renderer, startTexture, NULL, &startRect);
-    tutorialButtonWidth = 1.0f * logicalWidth / 4.0f;
-    tutorialButtonHeight = 1.0f * logicalHeight / 16.0f;
-    tutorialButtonX = 0;
-    tutorialButtonY = 0;
-    
-    if(!state.tutorialMode){
-        SDL_FRect tutorialRect = {tutorialButtonX, tutorialButtonY, tutorialButtonWidth, tutorialButtonHeight};
-        SDL_RenderTexture(renderer, tutorialTexture, NULL, &tutorialRect);
-    }
-    else{
-        SDL_FRect tutorialRect = {tutorialButtonX, tutorialButtonY, tutorialButtonWidth, tutorialButtonHeight};
-        SDL_RenderTexture(renderer, backTexture, NULL, &tutorialRect);
+        winTimerHeight = drawSomeText(timeText, font, (logicalWidth/4.0f), (logicalHeight/3.0f)+(winTextHeight)*1.5);
     }
 }
 void renderPresent(){
     SDL_RenderPresent(renderer);
+}
+void drawJoinScreen(){
+    if(cs != JOIN_GAME){
+        return;
+    }
+    drawSomeText(typing, font, (logicalWidth/8.0f), (logicalHeight/3.0f));
+}
+void listenText(bool yn){
+    if(yn){
+        SDL_StartTextInput(window);
+    }
+    else{
+        SDL_StopTextInput(window);
+    }
 }

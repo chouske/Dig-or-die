@@ -1,5 +1,5 @@
 #include "block.h"
-#include <cmath>
+#include "util.h"
 //SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT};
 SDL_Texture* block::textures[11] = {};
 block::block(){
@@ -16,7 +16,7 @@ int block::destroy(){
 void block::settype(BlockType t){
     type = t;
     if((type != EMPTY) && (type != FENCE) && (type != LEGENDARY) && (type != LAVA)){
-        angle = (rand()%4) * 90;
+        angle = (getRandom(0,3)) * 90;
     }
     else{
         angle = 0;

@@ -2,6 +2,7 @@
 #include "world.h"
 #include "block.h"
 #include "config.h"
+#include "net.h"
 #include "util.h"
 void blockTypeSetup(vector<vector<block>>& blocks){
     int TOTAL_Y = blocks.size();
@@ -125,25 +126,25 @@ void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int m
         }
     }
 }
-void handleMove(GameState &state, int playerID, SDL_Keycode curkey){
+void handleMove(GameState &state, int playerID, int dir){
     bool moved = false;
     int right = 0, down = 0;
     if((state.gameProgress != PLAYING)){
         return;
     }
-    if(curkey == SDLK_W){//Up
+    if(dir== MOVE_UP){//Up
         down--;
         moved = true;
     }
-    else if(curkey == SDLK_A){//Left
+    else if(dir == MOVE_LEFT){//Left
         right--;
         moved = true;
     }
-    else if(curkey == SDLK_D){//Right
+    else if(dir == MOVE_RIGHT){//Right
         right++;
         moved = true;
     }
-    else if(curkey == SDLK_S){//Down
+    else if(dir == MOVE_DOWN){//Down
         down++;
         moved = true;
     }      
@@ -158,27 +159,11 @@ void handleMove(GameState &state, int playerID, SDL_Keycode curkey){
         int destX = state.players[playerID-1].x;
         int destY = state.players[playerID-1].y;
         if(theMoveResult == MOVE_SUCCESS_BLOCK){//Destroyed a block in one hit
-            //MIX_SetTrackAudio(track, blockBreakSounds[getRandom(0,1)]);
-            //MIX_PlayTrack(track, 0);
             if(wasType == LAVA){
-                //whoWon = 1; //Actual player won!
                 state.gameProgress = WINNER;
                 state.winner = playerID;
-                //finalTime = SDL_GetTicks();
             }
         }
-        else if(theMoveResult == MOVE_MULTI_HIT){
-            //spawnFlyingArrow(state, targetX, targetY, curkey);
-            //SDL_Log("Key pressed: %s", SDL_GetKeyName(curkey));
-        }
-        /*if(theMoveResult != MOVE_BLOCKED){
-            for(int i = 3; i > 0; i--) {
-                int j = getRandom(0, i);
-                int temp = keys[i];
-                keys[i] = keys[j];
-                keys[j] = temp;
-            }
-        }*/
     }
     //hasmovedthistouch = true;
 }

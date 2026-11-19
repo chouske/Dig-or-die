@@ -4,21 +4,23 @@
 #include "gamestate.h"
 #include "world.h"
 #include "config.h"
+#include "util.h"
+#include "net.h"
 using namespace std;
 Uint64 theTime = -1;
+ENetHost *server;
 void handleRequest(GameState &state, ENetEvent &event){
     if(event.packet->data[0] == CMSG_START){
         theTime = SDL_GetTicks();
+        vector<uint8_t> toClient;
+        toClient.push_back((uint8_t)MSG_COUNTDOWN);
+        toClient.push_back((uint8_t)3);
+        sendPacket(server, toClient);
         return;
     }
     int playerID = event.packet->data[1];
     int keyDir = event.packet->data[2];
-    SDL_Keycode k;
-    if(keyDir == MOVE_UP) k = SDLK_W;
-    else if(keyDir == MOVE_RIGHT) k = SDLK_D;
-    else if(keyDir == MOVE_DOWN) k = SDLK_S;
-    else if(keyDir == MOVE_LEFT) k = SDLK_A;
-    handleMove(state, playerID, k);
+    handleMove(state, playerID, keyDir);
 }
 void statepacket(vector<uint8_t> &toClient, GameState &state){
     toClient.push_back((uint8_t)MSG_STATE);
@@ -40,7 +42,6 @@ int main(void){
     int pID = 1;
     bool timerDone = false;
     ENetAddress address;
-    ENetHost *server;
     address.host = ENET_HOST_ANY;
     address.port = 1234;
     srand(time(NULL));
@@ -58,12 +59,12 @@ int main(void){
         exit (EXIT_FAILURE);
     }
     int countDown = 3;
-    int countTimes[] = {3000, 2000, 1000, 0}; 
+    int countTimes[] = {3000, 2000, 1000}; 
     while(true){
         ENetEvent event;
-        vector<uint8_t> toClient;
-        if((pID != 1) && !timerDone && (theTime != -1) &&((SDL_GetTicks() - theTime) > countTimes[countDown])){   
-            if(countDown-- != 0){
+        if((pID != 1) && !timerDone && (theTime != -1) &&((SDL_GetTicks() - theTime) > countTimes[countDown-1])){   
+            vector<uint8_t> toClient;
+            if(--countDown != 0){
                 toClient.push_back((uint8_t)MSG_COUNTDOWN);
                 toClient.push_back((uint8_t)countDown);
                 SDL_Log("count\n");
@@ -77,18 +78,16 @@ int main(void){
             sendPacket(server, toClient);
         }
         while (enet_host_service(server, &event, 0) > 0) {
+            vector<uint8_t> toClient;
             switch (event.type) {
                 case ENET_EVENT_TYPE_CONNECT:
                     { 
-                        if((pID >= 5) || (state.gameProgress != START) || (countDown != 3)){//Can't join if it's full, already going, or countdown has started
+                        if((pID >= 5) || (state.gameProgress != START) || (theTime != -1)){//Can't join if it's full, already going, or countdown has started
                             enet_peer_disconnect_now(event.peer, 0);
                             break;
                         }
                         SDL_Log("Player Joined\n");
-                        if(pID == 1){
-                            //theTime = SDL_GetTicks();
-                        }
-                        else{
+                        if(pID != 1){
                             addPlayer(state);
                         }
                         event.peer->data = (void*)(uintptr_t)pID;
@@ -111,6 +110,7 @@ int main(void){
                             ENetPeer *p = &server->peers[i];
                             if(p->state == ENET_PEER_STATE_CONNECTED){
                                 enet_peer_disconnect_later(p, 0);
+                                p->data = NULL;
                             }
                         }
                         resetGame(state);

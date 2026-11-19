@@ -13,7 +13,7 @@ void resetGame(GameState &state){
 }
 void addPlayer(GameState &state){
     int playerno = state.players.size() + 1;
-    state.players.push_back(player(false, PLAYER_START_X + playerno, PLAYER_START_Y, playerno));
+    state.players.push_back(player(false, PLAYER_START_X + playerno-1, PLAYER_START_Y, playerno));
     playerno++;
 }
 void removePlayer(GameState &state, int theID){

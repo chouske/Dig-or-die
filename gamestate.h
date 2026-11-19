@@ -12,7 +12,6 @@ struct GameState{
     progress gameProgress = START;
     vector<vector<block>> blocks;
     vector<player> players;
-    bool tutorialMode = false;
     int winner = 0;
 }; 
 void resetGame(GameState &state);
