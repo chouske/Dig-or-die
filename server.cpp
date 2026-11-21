@@ -9,7 +9,15 @@
 using namespace std;
 Uint64 theTime = -1;
 ENetHost *server;
-void handleRequest(GameState &state, ENetEvent &event){
+void resetServer(){
+    resetGame(state);
+    pID = 1;
+    timerDone = false;
+    countDown = 3;
+    theTime = -1;
+    state.gameProgress = START;
+}
+void handleRequest(ENetEvent &event){
     if(event.packet->data[0] == CMSG_START){
         theTime = SDL_GetTicks();
         vector<uint8_t> toClient;
@@ -22,7 +30,7 @@ void handleRequest(GameState &state, ENetEvent &event){
     int keyDir = event.packet->data[2];
     handleMove(state, playerID, keyDir);
 }
-void statepacket(vector<uint8_t> &toClient, GameState &state){
+void statepacket(vector<uint8_t> &toClient){
     toClient.push_back((uint8_t)MSG_STATE);
     toClient.push_back((uint8_t)state.players.size());
     for(int i = 0; i < state.players.size(); i++){
@@ -46,7 +54,7 @@ int main(void){
     address.port = 1234;
     srand(time(NULL));
     GameState state;
-    resetGame(state);
+    resetServer();
     if (enet_initialize () != 0)
     {
         fprintf (stderr, "An error occurred while initializing ENet.\n");
@@ -95,14 +103,14 @@ int main(void){
                         toClient.push_back((uint8_t)pID++);
                         sendPacket(server, toClient, event.peer); 
                         toClient.clear();
-                        statepacket(toClient, state);
+                        statepacket(toClient);
                         sendPacket(server, toClient);
                         break; 
                     }
                 case ENET_EVENT_TYPE_RECEIVE:  
                 {
-                    handleRequest(state, event);
-                    statepacket(toClient, state);
+                    handleRequest(event);
+                    statepacket(toClient);
                     sendPacket(server, toClient);
                     enet_packet_destroy(event.packet);
                     if(state.gameProgress == WINNER){
@@ -113,12 +121,7 @@ int main(void){
                                 p->data = NULL;
                             }
                         }
-                        resetGame(state);
-                        pID = 1;
-                        timerDone = false;
-                        countDown = 3;
-                        theTime = -1;
-                        state.gameProgress = START; 
+                        resetServer();
                     }
                     break;
                 }
@@ -128,9 +131,7 @@ int main(void){
                         event.peer->data = NULL;
                         if(leftID == 0) break; //DO NOT DO ANY DECREMENTING OF IDS IF REMOVING THE OLD PLAYERS FROM THE MATCH THAT JUST FINISHED 
                         if(state.players.size() == 1){//IF 1, RESET GAME, REMOVING FINAL PLAYER WHEN IT ALWAYS EXPECTS 1 BREAKS IT
-                            resetGame(state);
-                            pID = 1; timerDone = false; countDown = 3; theTime = -1;
-                            state.gameProgress = START;
+                            resetServer();
                             break;
                         }
                         if(state.gameProgress == START){
@@ -152,7 +153,7 @@ int main(void){
                             }
                         }
                         toClient.clear();
-                        statepacket(toClient, state);
+                        statepacket(toClient);
                         sendPacket(server, toClient);
                         break;
                     }

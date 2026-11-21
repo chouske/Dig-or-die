@@ -54,7 +54,7 @@ void updateMovingArrows(){
         }
     }
 }
-void drawAll(clientState cState){
+void drawAll(){
     drawGrid(gs, me().y);
     drawPlayer(gs, me().y);
     drawTimers(gs);
@@ -149,34 +149,6 @@ void spawnFlyingArrow(int targetX, int targetY, SDL_Keycode curkey){
     newArrow.dy = dy;
     flyingArrows.push_back(newArrow);
 }
-/*void resetGame(Gamegs &gs){
-    gs.gameProgress = START;
-    flyingArrows.clear();
-    gs.blocks.assign(TOTAL_Y, vector<block>(GRID_X));
-    blockTypeSetup(gs.blocks);
-    gs.myPlayer = player(false, PLAYER_START_X, PLAYER_START_Y, 1);
-    //gs.aiPlayers.clear();
-    //gs.aiStacks.clear();
-    for(int i = 0; i < NUM_AI_PLAYERS; i++){
-        //gs.aiPlayers.push_back(player(true, PLAYER_START_X+1+i, PLAYER_START_Y, i+2));
-        vector<Nodegs> newStack;
-        newStack.push_back(Nodegs{PLAYER_START_X + 1 + i, PLAYER_START_Y, false, false, false});
-        //gs.aiStacks.push_back(newStack);
-    }
-    for(int z = 0; z < NUM_PATHS_GUARANTEED; z++){
-        generatePath(gs.blocks, PLAYER_START_Y + 2, TOTAL_Y - LAVA_HEIGHT - 1);
-    }
-    for(int i = 3; i > 0; i--) {//Shuffle
-        int j = getRandom(0, i);
-        int temp = keys[i];
-        keys[i] = keys[j];
-        keys[j] = temp;
-    }
-    startTime = 0;
-    finalTime = 0;
-    startButtonTime = 0;
-    curTitleY = START_TITLE_Y;
-}*/
 void handleFingerDown(SDL_Event event){
     float pressX, pressY;
     int windowX, windowY;
@@ -276,7 +248,6 @@ int main(int argc, char* argv[]) {
     int countTimes[] = {3000, 2000, 1000}; 
     SDL_Event event;
     srand(time(NULL));
-    vector<uint8_t> gameMsg;
     resetGame(gs);
     setMode(MENU);
     while (running) { 
@@ -421,7 +392,7 @@ int main(int argc, char* argv[]) {
         updateAI();
         updateMovingArrows();
         updateButtons();
-        drawAll(cs);
+        drawAll();
         renderPresent();
         SDL_Delay(16);
     }

@@ -50,12 +50,12 @@ enum progress {
     PLAYING,
     WINNER
 };
-struct FlyingArrow {
+struct flyingArrow {
     float x, y, dx, dy;
     Uint64 startTime;   
     SDL_Texture *whichKey;
 };
-vector<FlyingArrow> flyingArrows;
+vector<flyingArrow> flyingArrows;
 struct GameState{
     progress gameProgress = START;
     vector<vector<block>> blocks;
@@ -533,8 +533,8 @@ void updateAll(GameState &state){
     updatePlayers(state);
     updateAI(state);
 }
-void spawnFlyingArrow(GameState &state, int targetX, int targetY, SDL_Keycode curkey){           
-    FlyingArrow newArrow;
+void spawnflyingArrow(GameState &state, int targetX, int targetY, SDL_Keycode curkey){           
+    flyingArrow newArrow;
     int downDistance = state.myPlayer.y - PLAYER_START_Y;
     newArrow.x = (targetX * cellSize);
     newArrow.y = ((targetY - downDistance) * cellSize);   
@@ -597,7 +597,7 @@ void handleMove(GameState &state, SDL_Keycode curkey){
         else if(theMoveResult == MOVE_MULTI_HIT){
             MIX_SetTrackAudio(track, blockHitSound);
             MIX_PlayTrack(track, 0);
-            spawnFlyingArrow(state, targetX, targetY, curkey);
+            spawnflyingArrow(state, targetX, targetY, curkey);
             SDL_Log("Key pressed: %s", SDL_GetKeyName(curkey));
         }
         if(theMoveResult != MOVE_BLOCKED){

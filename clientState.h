@@ -3,6 +3,7 @@
 #include "util.h"
 #include "render.h"
 #include "button.h"
+#include "ai.h"
 inline ENetHost *client;
 inline ENetPeer *peer;
 inline bool hasmovedthistouch = false;
@@ -35,6 +36,7 @@ inline void setMode(clientState cState){
     else if(cState == GAME_SP){
         worldRecieved = true;
         playerID = 1;
+        aiSetup();
     }
     else if(cState == GAME_WINNER){
         finalTime = SDL_GetTicks(); 
