@@ -18,8 +18,8 @@ class player {
         Direction dir = LEFT;
         player();
         player(bool isAi, int startX, int startY, int playerno);
-        const void render(SDL_Renderer *renderer, float cellSize, int cameraY);
-        MoveResult move(int right, int down, std::vector<std::vector<block>>& blocks);
+        void render(SDL_Renderer *renderer, float cellSize, int cameraY);
+        moveResult move(int right, int down, std::vector<std::vector<block>>& blocks);
         void update(std::vector<std::vector<block>>& blocks);
         int x, y, points;
         int whatPlayer;

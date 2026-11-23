@@ -7,7 +7,7 @@
 inline ENetHost *client;
 inline ENetPeer *peer;
 inline bool hasmovedthistouch = false;
-inline clientState cs = MENU;
+inline clientstate cs = MENU;
 inline Uint64 theTime = -1;
 inline bool timerDone = false;
 inline int playerID = -1;
@@ -15,8 +15,9 @@ inline int countdown = 0;
 inline bool worldRecieved = false;
 inline string typing = "";
 inline GameState gs;
-extern void aiSetup();
-inline void setMode(clientState cState){
+inline SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT};
+extern void resetAI();
+inline void setMode(clientstate cState){
     if(cState == MENU){
         listenText(false);
         resetButtons();
@@ -33,10 +34,10 @@ inline void setMode(clientState cState){
     else if(cState == JOIN_GAME){
         listenText(true);
     }
-    else if(cState == GAME_SP){
+    else if(cState == WAITING_SP){
         worldRecieved = true;
         playerID = 1;
-        aiSetup();
+        resetAI();
     }
     else if(cState == GAME_WINNER){
         finalTime = SDL_GetTicks(); 

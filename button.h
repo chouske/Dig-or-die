@@ -19,3 +19,4 @@ void buttonSetup();
 void updateButtons();
 void resetButtons();
 void checkClick(float cX, float cY);
+void buttonCleanup();

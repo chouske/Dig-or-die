@@ -15,7 +15,7 @@ player::player(bool isAi, int startX, int startY, int playerno){
     ai = isAi;
     whatPlayer = playerno;
 }
-const void player::render(SDL_Renderer *renderer, float cellSize, int cameraY){
+void player::render(SDL_Renderer *renderer, float cellSize, int cameraY){
     SDL_FRect rect;
     rect = {(x * cellSize), ((y-(cameraY - PLAYER_START_Y)) * cellSize), cellSize * shrink, cellSize * shrink};
     SDL_FlipMode flip = SDL_FLIP_NONE;
@@ -24,7 +24,7 @@ const void player::render(SDL_Renderer *renderer, float cellSize, int cameraY){
     }
     SDL_RenderTextureRotated(renderer, playerTextures[whatPlayer-1][currentAct], NULL, &rect, 0, NULL, flip);   
 }
-MoveResult player::move(int right, int down, vector<vector<block>>& blocks){
+moveResult player::move(int right, int down, vector<vector<block>>& blocks){
     int newX = x + right;
     int newY = y + down;
     if(right > 0){

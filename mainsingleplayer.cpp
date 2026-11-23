@@ -477,7 +477,7 @@ void updateAI(GameState &state){
             NodeState &prevNode = (stack.size() >= 2) ? stack[stack.size()-2] : stack.back();
             if(!stack.back().hasDown && inBounds(x, y+1, 0, GRID_X, 0, TOTAL_Y) && (state.blocks[y+1][x].gettype() != BEDROCK) && ((prevNode.x != (x)) || (prevNode.y != (y+1)))) {
                 BlockType wasType = state.blocks[y+1][x].gettype();
-                MoveResult res = aiPlayer.move(0, 1, state.blocks);
+                moveResult res = aiPlayer.move(0, 1, state.blocks);
                 if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
                     stack.back().hasDown = true;
                     stack.push_back(NodeState{ aiPlayer.x, aiPlayer.y, false, false, false });
@@ -492,7 +492,7 @@ void updateAI(GameState &state){
             }
             else if(!stack.back().hasLeft && inBounds(x-1, y, 0, GRID_X, 0, TOTAL_Y) && (state.blocks[y][x-1].gettype() != BEDROCK) && ((prevNode.x != (x-1)) || (prevNode.y != (y)))){
                 BlockType wasType = state.blocks[y][x-1].gettype();
-                MoveResult res = aiPlayer.move(-1, 0, state.blocks);
+                moveResult res = aiPlayer.move(-1, 0, state.blocks);
                 if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
                     stack.back().hasLeft = true;
                     stack.push_back(NodeState{ aiPlayer.x, aiPlayer.y, false, false, false });
@@ -506,7 +506,7 @@ void updateAI(GameState &state){
             }
             else if(!stack.back().hasRight && inBounds(x+1, y, 0, GRID_X, 0, TOTAL_Y) && (state.blocks[y][x+1].gettype() != BEDROCK) && ((prevNode.x != (x+1)) || (prevNode.y != (y)))){
                 BlockType wasType = state.blocks[y][x+1].gettype();
-                MoveResult res = aiPlayer.move(1, 0, state.blocks);
+                moveResult res = aiPlayer.move(1, 0, state.blocks);
                 if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
                     stack.back().hasRight = true;
                     stack.push_back(NodeState{ aiPlayer.x, aiPlayer.y, false, false, false });
@@ -521,7 +521,7 @@ void updateAI(GameState &state){
             else{//Dead end, remove one instead
                 int oldX = stack[stack.size() - 2].x;
                 int oldY = stack[stack.size() - 2].y;
-                MoveResult res = aiPlayer.move(oldX - x, oldY - y, state.blocks);
+                moveResult res = aiPlayer.move(oldX - x, oldY - y, state.blocks);
                 if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
                     stack.pop_back(); 
                 }
@@ -581,11 +581,11 @@ void handleMove(GameState &state, SDL_Keycode curkey){
         if(inBounds(targetX, targetY, 0, GRID_X, PLAYER_START_Y, TOTAL_Y)) {
             wasType= state.blocks[targetY][targetX].gettype();
         }
-        MoveResult theMoveResult = state.myPlayer.move(right, down, state.blocks);
+        moveResult themoveResult = state.myPlayer.move(right, down, state.blocks);
         SDL_Log("Player x: %d y: %d\n", state.myPlayer.x, state.myPlayer.y);
         int destX = state.myPlayer.x;
         int destY = state.myPlayer.y;
-        if(theMoveResult == MOVE_SUCCESS_BLOCK){//Destroyed a block in one hit
+        if(themoveResult == MOVE_SUCCESS_BLOCK){//Destroyed a block in one hit
             MIX_SetTrackAudio(track, blockBreakSounds[getRandom(0,1)]);
             MIX_PlayTrack(track, 0);
             if(wasType == LAVA){
@@ -594,13 +594,13 @@ void handleMove(GameState &state, SDL_Keycode curkey){
                 finalTime = SDL_GetTicks();
             }
         }
-        else if(theMoveResult == MOVE_MULTI_HIT){
+        else if(themoveResult == MOVE_MULTI_HIT){
             MIX_SetTrackAudio(track, blockHitSound);
             MIX_PlayTrack(track, 0);
             spawnflyingArrow(state, targetX, targetY, curkey);
             SDL_Log("Key pressed: %s", SDL_GetKeyName(curkey));
         }
-        if(theMoveResult != MOVE_BLOCKED){
+        if(themoveResult != MOVE_BLOCKED){
             for(int i = 3; i > 0; i--) {
                 int j = getRandom(0, i);
                 int temp = keys[i];

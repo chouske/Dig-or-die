@@ -3,18 +3,18 @@
 #include <cstdlib> 
 #include <vector>
 using namespace std;
-enum MoveResult {
+enum moveResult {
     MOVE_BLOCKED,
     MOVE_SUCCESS_BLOCK,
     MOVE_SUCCESS_UNDERGROUND,
     MOVE_MULTI_HIT
 };
-struct FlyingArrow {
+struct flyingArrow {
     float x, y, dx, dy;
     Uint64 startTime;   
     SDL_Texture *whichKey;
 };
-enum clientState{
+enum clientstate{
     MENU,
     JOIN_GAME,
     WAITING_SP,

@@ -2,8 +2,9 @@
 #include "render.h"
 #include "config.h"
 #include "util.h"
-#include "clientState.h"
+#include "clientstate.h"
 #include "button.h"
+#include "player.h"
 SDL_Window* window = nullptr;
 TTF_Font* font = nullptr;
 TTF_Font* smallerFont = nullptr;
@@ -31,7 +32,7 @@ void loadFonts(){
         SDL_Log("Failed to load font: %s", SDL_GetError());
     }
 }
-void loadTextures(unordered_map<SDL_Keycode, SDL_Texture*>& keyTextures, SDL_Keycode keys[]){
+void loadTextures(){
     const char *keyFileNames[] = {"textures/arrows/upBlock.bmp", "textures/arrows/downBlock.bmp", "textures/arrows/leftBlock.Bmp", "textures/arrows/rightBlock.bmp"};
     for(int i = 0; i < NUM_KEYS; i++){
         keyTextures[keys[i]] = loadTex(keyFileNames[i]);
@@ -54,34 +55,46 @@ void loadTextures(unordered_map<SDL_Keycode, SDL_Texture*>& keyTextures, SDL_Key
     backTexture= loadTex("textures/back.bmp");
     tutorialTexture = loadTex("textures/tutorial.bmp");
 }
-void rendererSetup(unordered_map<SDL_Keycode, SDL_Texture*>& keyTextures, SDL_Keycode keys[]){
+void rendererSetup(){
     window = SDL_CreateWindow("Dig or Die", INITIAL_WINDOW_WIDTH, INITIAL_WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, NULL);
     SDL_SetRenderLogicalPresentation(renderer, logicalWidth, logicalHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     loadFonts();
-    loadTextures(keyTextures, keys);
+    loadTextures();
 }
 void rendererCleanup(){
+    for(int i = 0; i < NUM_AI_PLAYERS + 1; i++){
+        for(int j = 0; j < 3; j++){
+            SDL_DestroyTexture(player::playerTextures[i][j]);
+        }
+    }
+    for(int i = 0; i < NUM_BLOCK_TYPES; i++){
+        SDL_DestroyTexture(block::textures[i]);
+    }
+    for(int i = 0; i < NUM_KEYS; i++){
+        SDL_DestroyTexture(keyTextures[keys[i]]);  // Use keys[i], not i
+    }
+    buttonCleanup();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
 }
-void drawPlayer(GameState &state, int pY){
-    for(int i = 0; i < state.players.size(); i++){
-        state.players[i].render(renderer, cellSize, pY);
+void drawPlayer(int pY){
+    for(player &p : gs.players){
+        p.render(renderer, cellSize, pY);
     }
 }
-void drawGrid(GameState &state, int pY){
+void drawGrid(int pY){
     int downDistance = pY - PLAYER_START_Y;
     for(int row = downDistance; row < downDistance + GRID_Y; row++){
         for(int col = 0; col < GRID_X; col++){
             if(!inBounds(col, row, 0, GRID_X, 0, TOTAL_Y)){
                 continue;
             }
-            state.blocks[row][col].render(renderer, (col * cellSize), ((row - downDistance) * cellSize), cellSize);
+            gs.blocks[row][col].render(renderer, (col * cellSize), ((row - downDistance) * cellSize), cellSize);
         }     
     }
 }
-void drawArrows(GameState &state, int pX, int pY, unordered_map<SDL_Keycode, SDL_Texture*>& keyTextures, SDL_Keycode keys[]){
+void drawArrows(int pX, int pY){
     if((cs != GAME_MP) && (cs != GAME_SP)){
         return;
     }
@@ -93,7 +106,7 @@ void drawArrows(GameState &state, int pX, int pY, unordered_map<SDL_Keycode, SDL
         if(!inBounds(adjacentX, adjacentY, 0, GRID_X, PLAYER_START_Y, TOTAL_Y)){
             continue;
         }
-        if(state.blocks[adjacentY][adjacentX].gettype() == BEDROCK){
+        if(gs.blocks[adjacentY][adjacentX].gettype() == BEDROCK){
             continue;
         }
         float screenX = (adjacentX * cellSize);
@@ -107,7 +120,7 @@ float drawSomeText(const string &text, TTF_Font *font, float TEXT_X, float TEXT_
         return -1;
     }
     SDL_Color white = {255, 255, 255, 255};
-    SDL_Surface* textSurface = TTF_RenderText_Solid(font, text.c_str(), strlen(text.c_str()), white);
+    SDL_Surface* textSurface = TTF_RenderText_Solid(font, text.c_str(), text.size(), white);
     SDL_Texture* textTexture = SDL_CreateTextureFromSurface(renderer, textSurface);
     SDL_FRect textRect = {TEXT_X, TEXT_Y, (float)textSurface->w, (float)textSurface->h};
     SDL_RenderTexture(renderer, textTexture, NULL, &textRect);
@@ -116,14 +129,12 @@ float drawSomeText(const string &text, TTF_Font *font, float TEXT_X, float TEXT_
     SDL_DestroyTexture(textTexture);
     return height;
 }
-void drawMovingArrows(vector<FlyingArrow> &flyingArrows){
-    int xOffsets[4] = {0, 1, 0, -1};
-    int yOffsets[4] = {-1, 0, 1, 0};
-    for(int i = 0; i < flyingArrows.size(); i++){
-        flyingArrows[i].x += flyingArrows[i].dx;
-        flyingArrows[i].y += flyingArrows[i].dy;
-        SDL_FRect rect = {flyingArrows[i].x, flyingArrows[i].y, cellSize, cellSize};
-        SDL_RenderTexture(renderer, flyingArrows[i].whichKey, NULL, &rect);
+void drawMovingArrows(vector<flyingArrow> &flyingArrows){
+    for(flyingArrow &a : flyingArrows){
+        a.x += a.dx;
+        a.y += a.dy;
+        SDL_FRect rect = {a.x, a.y, cellSize, cellSize};
+        SDL_RenderTexture(renderer, a.whichKey, NULL, &rect);
     }
 };
 void drawCountdown(int c){
@@ -142,35 +153,42 @@ void getMouseCoordinates(float pixelX, float pixelY, float &pressX, float &press
     SDL_RenderCoordinatesFromWindow(renderer, pixelX, pixelY, &pressX, &pressY);
 }
 void drawButtons(){
-    for(int i = 0; i < buttons.size(); i++){
-        buttons[i].render();
+    for(button &b : buttons){
+        b.render();
     }
 }
-void drawTimers(GameState &state){
+void drawTimers(){
     if((cs != GAME_MP) && (cs != GAME_SP) && (cs != GAME_WINNER)){
         return;
     }
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, SDL_ALPHA_OPAQUE);
-    Uint64 currentTime;
-    if(state.gameProgress == PLAYING){ 
-        currentTime = SDL_GetTicks();
+    Uint64 theTime;
+    string timeText;
+    if(gs.gameProgress == START)
+    {
+        timeText = "0:0:0";
     }
     else{
-        currentTime = finalTime;
+        if(gs.gameProgress == PLAYING){ 
+            theTime = SDL_GetTicks();
+        }
+        else{//Winner
+            theTime = finalTime;
+        }
+         Uint64 elapsed = theTime - startTime;
+        Uint64 whatMinutes = elapsed/60000;
+        Uint64 whatSeconds = (elapsed/1000)%60;
+        Uint64 whatMilliseconds = elapsed%1000;
+        timeText = to_string(whatMinutes) + ":" + to_string(whatSeconds) + ":" + to_string(whatMilliseconds);
     }
-    Uint64 elapsed = currentTime - startTime;
-    Uint64 whatMinutes = elapsed/60000;
-    Uint64 whatSeconds = (elapsed/1000)%60;
-    Uint64 whatMilliseconds = elapsed%1000;
-    //float rightX = logicalWidth - GAP_X - (6*cellSize); 
-    string timeText = to_string(whatMinutes) + ":" + to_string(whatSeconds) + ":" + to_string(whatMilliseconds);
-    //string pointstext = "Points: " + to_string(state.myPlayer.points);
-    if(state.gameProgress != WINNER){
+    
+   
+    if(gs.gameProgress != WINNER){
         //float height = drawSomeText(pointstext, font, 0, 0);
         drawSomeText(timeText, font, 0, 0);
     }
     else{
-        string winnerText = "Player " + to_string(state.winner) + " wins!";
+        string winnerText = "Player " + to_string(gs.winner) + " wins!";
         winTextHeight = drawSomeText(winnerText, font, (logicalWidth/8.0f), (logicalHeight/3.0f));
         //int winPointsHeight = drawSomeText(pointstext, font, (logicalWidth/3.0f), (logicalHeight/3.0f) + winTextHeight);
         winTimerHeight = drawSomeText(timeText, font, (logicalWidth/4.0f), (logicalHeight/3.0f)+(winTextHeight)*1.5);

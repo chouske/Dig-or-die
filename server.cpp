@@ -8,6 +8,10 @@
 #include "net.h"
 using namespace std;
 Uint64 theTime = -1;
+int pID = 1;
+GameState state;
+bool timerDone = false;
+int countDown = 3;
 ENetHost *server;
 void resetServer(){
     resetGame(state);
@@ -47,13 +51,11 @@ void statepacket(vector<uint8_t> &toClient){
     toClient.push_back((uint8_t)state.winner);
 }
 int main(void){
-    int pID = 1;
-    bool timerDone = false;
     ENetAddress address;
     address.host = ENET_HOST_ANY;
     address.port = 1234;
     srand(time(NULL));
-    GameState state;
+    
     resetServer();
     if (enet_initialize () != 0)
     {
@@ -66,7 +68,6 @@ int main(void){
         fprintf (stderr, "An error occurred while trying to create an ENet server host.\n");
         exit (EXIT_FAILURE);
     }
-    int countDown = 3;
     int countTimes[] = {3000, 2000, 1000}; 
     while(true){
         ENetEvent event;

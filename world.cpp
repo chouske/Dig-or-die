@@ -126,11 +126,11 @@ void generateBranch(vector<vector<block>>& blocks, int startX, int startY, int m
         }
     }
 }
-void handleMove(GameState &state, int playerID, int dir){
+moveResult handleMove(GameState &state, int playerID, int dir){
     bool moved = false;
     int right = 0, down = 0;
     if((state.gameProgress != PLAYING)){
-        return;
+        return MOVE_BLOCKED;
     }
     if(dir== MOVE_UP){//Up
         down--;
@@ -152,18 +152,18 @@ void handleMove(GameState &state, int playerID, int dir){
         int targetX = state.players[playerID-1].x + right;
         int targetY = state.players[playerID-1].y + down;
         BlockType wasType = UNDERGROUND;
-        if(inBounds(targetX, targetY, 0, GRID_X, PLAYER_START_Y, TOTAL_Y)) {
+        if(inBounds(targetX, targetY, 0,  GRID_X, PLAYER_START_Y, TOTAL_Y)) {
             wasType= state.blocks[targetY][targetX].gettype();
         }
-        MoveResult theMoveResult = state.players[playerID-1].move(right, down, state.blocks);
-        int destX = state.players[playerID-1].x;
-        int destY = state.players[playerID-1].y;
-        if(theMoveResult == MOVE_SUCCESS_BLOCK){//Destroyed a block in one hit
+        moveResult themoveResult = state.players[playerID-1].move(right, down, state.blocks);
+        if(themoveResult == MOVE_SUCCESS_BLOCK){//Destroyed a block in one hit
             if(wasType == LAVA){
                 state.gameProgress = WINNER;
                 state.winner = playerID;
             }
         }
+        return themoveResult;
     }
+    return MOVE_BLOCKED;
     //hasmovedthistouch = true;
 }

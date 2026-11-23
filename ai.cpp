@@ -1,4 +1,7 @@
 #include "ai.h"
+#include "net.h"
+#include "util.h"
+#include "world.h"
 #include <vector>
 struct Nodegs {
     int x, y;
@@ -9,9 +12,13 @@ void tryAIMove(int i, int dX, int dY){
     player &aiPlayer = gs.players[i];
     vector<Nodegs> &stack = aiStacks[i];
     int x = aiPlayer.x, y = aiPlayer.y;
-    BlockType wasType = gs.blocks[dY + y][dX + x].gettype();
+    MoveDirection dir;
+    if(dX == 1) dir = MOVE_RIGHT;
+    else if(dX == -1) dir = MOVE_LEFT;
+    else if(dY == 1) dir = MOVE_DOWN;
+    else if(dY == -1) dir = MOVE_UP;
     if(getRandom(0, 99) >= chanceOfMultiBlock){
-        MoveResult res = aiPlayer.move(dX, dY, gs.blocks);
+        moveResult res = handleMove(gs, i+1, (int)dir);
         if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
             if(dY == 1){
                 stack.back().hasDown = true;
@@ -23,13 +30,6 @@ void tryAIMove(int i, int dX, int dY){
                 stack.back().hasRight = true;
             }
             stack.push_back(Nodegs{ aiPlayer.x, aiPlayer.y, false, false, false });
-            //SDL_Log("New Node: %d, %d\n", aiPlayer.x, aiPlayer.y);
-            if(wasType == LAVA){
-                gs.gameProgress = WINNER;
-                finalTime = SDL_GetTicks();
-                gs.winner = i+1;
-                return;
-            }
         }
     }
 }
@@ -58,7 +58,7 @@ void updateAI(){
             else{//Dead end, remove one instead
                 int oldX = stack[stack.size() - 2].x;
                 int oldY = stack[stack.size() - 2].y;
-                MoveResult res = aiPlayer.move(oldX - x, oldY - y, gs.blocks);
+                moveResult res = aiPlayer.move(oldX - x, oldY - y, gs.blocks);
                 if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
                     stack.pop_back(); 
                 }

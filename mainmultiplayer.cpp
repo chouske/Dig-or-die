@@ -19,9 +19,10 @@
 #include "render.h"
 #include "sound.h"
 #include "net.h"
-#include "clientState.h"
+#include "clientstate.h"
 #include "button.h"
 #include "util.h"
+#include "ai.h"
 using namespace std;
 player& me(){
     if(worldRecieved){
@@ -29,23 +30,7 @@ player& me(){
     }
     return gs.players[0];
 }
-struct Nodegs {
-    int x, y;
-    bool hasDown, hasLeft, hasRight;
-};
-vector<vector<Nodegs>> aiStacks;
-SDL_Keycode keys[] = {SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT};
-unordered_map<SDL_Keycode, SDL_Texture*> keyTextures;
-vector<FlyingArrow> flyingArrows;
-void aiSetup(){
-    for(int i = 0; i < NUM_AI_PLAYERS; i++){
-        addPlayer(gs);
-    }
-    aiStacks.assign(NUM_AI_PLAYERS + 1, vector<Nodegs>());   // slot 0 unused, so indexes match players
-    for(int i = 1; i <= NUM_AI_PLAYERS; i++){
-        aiStacks[i].push_back(Nodegs{gs.players[i].x, gs.players[i].y, false, false, false});
-    }
-}
+vector<flyingArrow> flyingArrows;
 void updateMovingArrows(){
     Uint64 currentTime = SDL_GetTicks();
     for(int i = flyingArrows.size() - 1; i >= 0; i--){
@@ -55,12 +40,12 @@ void updateMovingArrows(){
     }
 }
 void drawAll(){
-    drawGrid(gs, me().y);
-    drawPlayer(gs, me().y);
-    drawTimers(gs);
+    drawGrid(me().y);
+    drawPlayer(me().y);
+    drawTimers();
     drawMovingArrows(flyingArrows);
     drawCountdown(countdown);
-    drawArrows(gs, me().x, me().y, keyTextures, keys);
+    drawArrows(me().x, me().y);
     drawButtons();
     drawJoinScreen(); 
 }
@@ -69,69 +54,8 @@ void updatePlayers(){
         gs.players[i].update(gs.blocks);
     }
 }
-void tryAiMove(int i, int dX, int dY){
-    player &aiPlayer = gs.players[i];
-    vector<Nodegs> &stack = aiStacks[i];
-    int x = aiPlayer.x, y = aiPlayer.y;
-    BlockType wasType = gs.blocks[dY + y][dX + x].gettype();
-    if(getRandom(0, 99) >= chanceOfMultiBlock){
-        MoveResult res = aiPlayer.move(dX, dY, gs.blocks);
-        if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
-            if(dY == 1){
-                stack.back().hasDown = true;
-            }
-            else if(dX == -1){
-                stack.back().hasLeft = true;
-            }
-            else if(dX == 1){
-                stack.back().hasRight = true;
-            }
-            stack.push_back(Nodegs{ aiPlayer.x, aiPlayer.y, false, false, false });
-            //SDL_Log("New Node: %d, %d\n", aiPlayer.x, aiPlayer.y);
-            if(wasType == LAVA){
-                gs.gameProgress = WINNER;
-                finalTime = SDL_GetTicks();
-                gs.winner = i+1;
-                return;
-            }
-        }
-    }
-}
-void updateAI(){
-    if((gs.gameProgress != PLAYING) || (cs!= GAME_SP)){
-        return;
-    }
-    static Uint64 lastUpdate = 0;
-    Uint64 curTime = SDL_GetTicks();
-    if((curTime - lastUpdate) >= AI_WAIT_MS){
-        lastUpdate = curTime;
-        for(int i = 1; i < (NUM_AI_PLAYERS + 1); i++){
-            vector<Nodegs> &stack = aiStacks[i];
-            player &aiPlayer = gs.players[i];
-            int x = aiPlayer.x, y = aiPlayer.y;
-            Nodegs &prevNode = (stack.size() >= 2) ? stack[stack.size()-2] : stack.back();
-            if(!stack.back().hasDown && inBounds(x, y+1, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y+1][x].gettype() != BEDROCK) && ((prevNode.x != (x)) || (prevNode.y != (y+1)))) {
-                tryAiMove(i, 0, 1);
-            }
-            else if(!stack.back().hasLeft && inBounds(x-1, y, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y][x-1].gettype() != BEDROCK) && ((prevNode.x != (x-1)) || (prevNode.y != (y)))){
-                tryAiMove(i, -1, 0);
-            }
-            else if(!stack.back().hasRight && inBounds(x+1, y, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y][x+1].gettype() != BEDROCK) && ((prevNode.x != (x+1)) || (prevNode.y != (y)))){
-                tryAiMove(i, 1, 0);
-            }
-            else{//Dead end, remove one instead
-                int oldX = stack[stack.size() - 2].x;
-                int oldY = stack[stack.size() - 2].y;
-                MoveResult res = aiPlayer.move(oldX - x, oldY - y, gs.blocks);
-                if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
-                    stack.pop_back(); 
-                }
-            }
-        }
-    }
-}
 void spawnFlyingArrow(int targetX, int targetY, SDL_Keycode curkey){           
-    FlyingArrow newArrow;
+    flyingArrow newArrow;
     int downDistance = me().y - PLAYER_START_Y;
     newArrow.x = (targetX * cellSize);
     newArrow.y = ((targetY - downDistance) * cellSize);   
@@ -160,11 +84,10 @@ void handleFingerDown(SDL_Event event){
 }
 void handleRecieve(ENetEvent &netEvent){
     MsgType msg = (MsgType)netEvent.packet->data[0];
-    switch(msg){
+    switch(msg){ 
         case MSG_PLAYER_ID://An id is assigned
             {
                 playerID = netEvent.packet->data[1];
-                setMode(JOIN_GAME);
                 break;
             }
         case MSG_STATE://Changes to the world or a new player joins
@@ -240,7 +163,7 @@ int main(int argc, char* argv[]) {
     enetSetup(client);
     SDL_Init(SDL_INIT_VIDEO);
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
-    rendererSetup(keyTextures, keys);
+    rendererSetup();
     soundSetup();
     buttonSetup();
     shuffleKeys();
@@ -389,25 +312,21 @@ int main(int argc, char* argv[]) {
         }
         clearScreen();
         updatePlayers();
-        updateAI();
+        if(gs.gameProgress != WINNER){
+            updateAI();
+            if(gs.gameProgress == WINNER){
+                setMode(GAME_WINNER);
+                SDL_Log("WINNER");
+            }
+        }
         updateMovingArrows();
         updateButtons();
         drawAll();
         renderPresent();
         SDL_Delay(16);
     }
-    for(int i = 0; i < NUM_AI_PLAYERS + 1; i++){
-        for(int j = 0; j < 3; j++){
-            SDL_DestroyTexture(player::playerTextures[i][j]);
-        }
-    }
-    for(int i = 0; i < NUM_BLOCK_TYPES; i++){
-        SDL_DestroyTexture(block::textures[i]);
-    }
-    for(int i = 0; i < NUM_KEYS; i++){
-        SDL_DestroyTexture(keyTextures[keys[i]]);  // Use keys[i], not i
-    }
     rendererCleanup();
+    buttonCleanup();
     MIX_Quit();
     SDL_Quit();
     enet_host_destroy(client);
