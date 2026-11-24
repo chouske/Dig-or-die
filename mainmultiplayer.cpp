@@ -88,6 +88,7 @@ void handleRecieve(ENetEvent &netEvent){
         case MSG_PLAYER_ID://An id is assigned
             {
                 playerID = netEvent.packet->data[1];
+                SDL_Log("New player ID: %u\n", playerID);
                 break;
             }
         case MSG_STATE://Changes to the world or a new player joins
@@ -137,6 +138,7 @@ void handleRecieve(ENetEvent &netEvent){
             }
         case MSG_BEGIN:
             {
+                setMode(GAME_MP);
                 gs.gameProgress = PLAYING;
                 startTime = SDL_GetTicks();
                 countdown = 0;
@@ -176,17 +178,16 @@ int main(int argc, char* argv[]) {
     while (running) { 
         while (enet_host_service(client, &netEvent, 0) > 0) {//No issue with singleplayer, will not do anything if never connected to anyone
             switch (netEvent.type) {
-                case ENET_EVENT_TYPE_RECEIVE: 
+                case ENET_EVENT_TYPE_RECEIVE: //Recieve data from server
                     {
                         handleRecieve(netEvent);
                         enet_packet_destroy(netEvent.packet); 
                         break;
                     }
-                case ENET_EVENT_TYPE_DISCONNECT: 
+                case ENET_EVENT_TYPE_DISCONNECT: //Lost connection with server
                     {
-                        peer = nullptr;
                         if(gs.gameProgress != WINNER){
-                            resetGame(gs);
+                            resetGame(gs);//Will actually be ran twice due to back to main menu button if it's a multiplayer game, but no issue
                             setMode(MENU);
                         }
                         break;
@@ -194,7 +195,7 @@ int main(int argc, char* argv[]) {
                 default: break;
             }
         }
-        while (SDL_PollEvent(&event)) {
+        while (SDL_PollEvent(&event)) {//Client events  
             if(event.type == SDL_EVENT_TEXT_INPUT){
                 typing += event.text.text;
             }
