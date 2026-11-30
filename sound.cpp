@@ -1,4 +1,5 @@
 #include <SDL3_mixer/SDL_mixer.h>
+#include <iostream>
 #include "util.h"
 #include "sound.h"
 MIX_Mixer* mixer = nullptr;
@@ -7,11 +8,11 @@ MIX_Audio* blockBreakSounds[] = {nullptr, nullptr};
 MIX_Audio* blockHitSound;
 void soundSetup(){
     if (!MIX_Init()) {
-    SDL_Log("Couldn't initialize SDL_mixer: %s", SDL_GetError());
+        cerr << "Couldn't initialize SDL_mixer: " << SDL_GetError() << "\n";
     }
     mixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
     if (!mixer) {
-        SDL_Log("Couldn't create mixer: %s", SDL_GetError());
+        cerr << "Couldn't create mixer: " << SDL_GetError() << "\n";
     }
     blockBreakSounds[0] = MIX_LoadAudio(mixer, "Sounds/blockBreak1.wav", false);
     blockBreakSounds[1] = MIX_LoadAudio(mixer, "Sounds/blockBreak2.wav", false);

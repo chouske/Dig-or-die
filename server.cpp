@@ -13,6 +13,7 @@ GameState state;
 bool timerDone = false;
 int countDown = 3;
 ENetHost *server;
+bool disconnecting = false;
 void resetServer(){
     resetGame(state);
     pID = 1;
@@ -56,17 +57,7 @@ int main(void){
     address.port = 1234;
     srand(time(NULL));
     resetServer();
-    if (enet_initialize () != 0)
-    {
-        fprintf (stderr, "An error occurred while initializing ENet.\n");
-        return EXIT_FAILURE;
-    }
-    server = enet_host_create(&address, 4, 2, 0, 0);
-    if (server == NULL)
-    {
-        fprintf (stderr, "An error occurred while trying to create an ENet server host.\n");
-        exit (EXIT_FAILURE);
-    }
+    enetSetup(server, &address, 4);
     int countTimes[] = {3000, 2000, 1000}; 
     while(true){
         ENetEvent event;
@@ -75,11 +66,9 @@ int main(void){
             if(--countDown != 0){//Lower value before countdown is read
                 toClient.push_back((uint8_t)MSG_COUNTDOWN);
                 toClient.push_back((uint8_t)countDown);
-                SDL_Log("count\n");
             } 
             else{//Tell everyone the game has started
                 toClient.push_back((uint8_t)MSG_BEGIN);
-                SDL_Log("start\n");
                 timerDone = true;
                 state.gameProgress = PLAYING;
             }
@@ -90,10 +79,11 @@ int main(void){
             switch (event.type) {
                 case ENET_EVENT_TYPE_CONNECT://A player has joined the server
                     { 
-                        if(state.gameProgress != START){
+                        if((disconnecting == true) || (state.gameProgress != START)){
                             enet_peer_disconnect_later(event.peer, 0);
+                            break;
                         }
-                        SDL_Log("Player Joined\n");
+                        cout << "Player Joined\n";
                         if(pID != 1){//When first player joins, don't add someone, world already defaultly has 1 player at the start
                             addPlayer(state);
                         }
@@ -113,11 +103,11 @@ int main(void){
                     sendPacket(server, toClient);
                     enet_packet_destroy(event.packet);
                     if(state.gameProgress == WINNER){//Did somebody win?
-                        for(size_t i = 0; i < server->peerCount; i++){
+                        disconnecting = true;
+                        for(int i = 0; i < server->peerCount; i++){
                             ENetPeer *p = &server->peers[i];
                             if(p->state == ENET_PEER_STATE_CONNECTED){
                                 enet_peer_disconnect_later(p, 0);
-                                p->data = NULL;
                             }
                         }
                         resetServer();
@@ -127,11 +117,22 @@ int main(void){
                 case ENET_EVENT_TYPE_DISCONNECT://Player left game or forcible disconnect from disconnect/disconnect_later but not disconnect_now
                     {
                         int dcID = (int)(uintptr_t)event.peer->data;
-                        SDL_Log("Player %d is getting disconnected\n", dcID);
+                        cout << "Player" << dcID <<  " is getting disconnected\n";
                         event.peer->data = NULL;//Remove player data
                         //if(dcID == 0) break; //Player that tried to join when match is fail, no more needed
                         if(state.players.size() == 1){//The last player in the lobby left, regardless of IDS, so reset the whole server
                             resetServer();
+                            bool allGone = true;
+                            for(int i = 0; i < (server->peerCount); i++){
+                                ENetPeer *p = &server->peers[i];
+                                if(p->state != ENET_PEER_STATE_DISCONNECTED){//Not all disconnections are done
+                                    allGone = false;
+                                    break;
+                                }
+                            }
+                            if(allGone){
+                                disconnecting = false;
+                            }
                             break;
                         }
                         if(state.gameProgress == START){//Only modify their x positions if the game hasn't even started yet
@@ -139,8 +140,8 @@ int main(void){
                                 state.players[i].x--;//Fix their x positions and move them to the left
                             }
                         }
-                        //if(state.gameProgress == START){
-                            for(size_t i = 0; i < (server->peerCount); i++){//Needs to not do this DURING THE GAMEPLAY, to not change outfits.
+                        if(state.gameProgress == START){
+                            for(int i = 0; i < (server->peerCount); i++){//Needs to not do this DURING THE GAMEPLAY, to not change outfits.
                                 ENetPeer *p = &server->peers[i];
                                 if(p->state != ENET_PEER_STATE_CONNECTED) continue;//Only adjust data of currently connected players
                                 int id = (int)(uintptr_t)p->data;
@@ -151,7 +152,7 @@ int main(void){
                                     sendPacket(server, idMsg, p);//Tell the client their new ID
                                 }
                             }
-                            SDL_Log("Removed player %d\n", dcID);
+                            cout << "Removed player " << dcID << "\n";
                             removePlayer(state, dcID);//Remove player from state.players, and fixes game ids of other ones
                             pID = state.players.size() + 1;//Confirms next player that joins will have the correct ID 
                         }
@@ -159,7 +160,7 @@ int main(void){
                         statepacket(toClient);
                         sendPacket(server, toClient);
                         break;
-                    //}
+                    }
                 default: break;
             }
         }

@@ -46,22 +46,41 @@ void updateAI(){
             player &aiPlayer = gs.players[i];
             int x = aiPlayer.x, y = aiPlayer.y;
             Nodegs &prevNode = (stack.size() >= 2) ? stack[stack.size()-2] : stack.back();
-            if(!stack.back().hasDown && inBounds(x, y+1, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y+1][x].gettype() != BEDROCK) && ((prevNode.x != (x)) || (prevNode.y != (y+1)))) {
+            if(!stack.back().hasDown && inBounds(x, y+1, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y+1][x].gettype() != BEDROCK) && ((prevNode.x != (x)) || (prevNode.y != (y+1)))) {//Haven't gone downward FROM the current spot yet
                 tryAIMove(i, 0, 1);
             }
-            else if(!stack.back().hasLeft && inBounds(x-1, y, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y][x-1].gettype() != BEDROCK) && ((prevNode.x != (x-1)) || (prevNode.y != (y)))){
-                tryAIMove(i, -1, 0);
-            }
-            else if(!stack.back().hasRight && inBounds(x+1, y, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y][x+1].gettype() != BEDROCK) && ((prevNode.x != (x+1)) || (prevNode.y != (y)))){
-                tryAIMove(i, 1, 0);
-            }
-            else{//Dead end, remove one instead
-                int oldX = stack[stack.size() - 2].x;
-                int oldY = stack[stack.size() - 2].y;
-                moveResult res = aiPlayer.move(oldX - x, oldY - y, gs.blocks);
-                if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
-                    stack.pop_back(); 
+            else{
+                bool failed = false;
+                if(i == 1){//Leftmost AI
+                    if(!stack.back().hasLeft && inBounds(x-1, y, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y][x-1].gettype() != BEDROCK) && ((prevNode.x != (x-1)) || (prevNode.y != (y)))){
+                        tryAIMove(i, -1, 0);
+                    }
+                    else if(!stack.back().hasRight && inBounds(x+1, y, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y][x+1].gettype() != BEDROCK) && ((prevNode.x != (x+1)) || (prevNode.y != (y)))){
+                        tryAIMove(i, 1, 0);
+                    }
+                    else{
+                        failed = true;
+                    }
                 }
+                else{
+                    if(!stack.back().hasRight && inBounds(x+1, y, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y][x+1].gettype() != BEDROCK) && ((prevNode.x != (x+1)) || (prevNode.y != (y)))){
+                        tryAIMove(i, 1, 0);
+                    }
+                    else if(!stack.back().hasLeft && inBounds(x-1, y, 0, GRID_X, 0, TOTAL_Y) && (gs.blocks[y][x-1].gettype() != BEDROCK) && ((prevNode.x != (x-1)) || (prevNode.y != (y)))){
+                        tryAIMove(i, -1, 0);
+                    }
+                    else{
+                        failed = true;
+                    }   
+                }
+                if(failed){
+                    int oldX = prevNode.x;
+                    int oldY = prevNode.y;
+                    moveResult res = aiPlayer.move(oldX - x, oldY - y, gs.blocks);
+                    if((res == MOVE_SUCCESS_BLOCK) || (res == MOVE_SUCCESS_UNDERGROUND)){
+                        stack.pop_back(); 
+                    }
+                }     
             }
         }
     }

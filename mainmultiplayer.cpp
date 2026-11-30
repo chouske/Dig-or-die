@@ -88,7 +88,7 @@ void handleRecieve(ENetEvent &netEvent){
         case MSG_PLAYER_ID://An id is assigned
             {
                 playerID = netEvent.packet->data[1];
-                SDL_Log("New player ID: %u\n", playerID);
+                cout << "New player ID: " << playerID << "\n";
                 break;
             }
         case MSG_STATE://Changes to the world or a new player joins
@@ -131,7 +131,6 @@ void handleRecieve(ENetEvent &netEvent){
                 gs.gameProgress = (progress)netEvent.packet->data[(netEvent.packet->dataLength) - 2];
                 gs.winner = (int)netEvent.packet->data[(netEvent.packet->dataLength) - 1];
                 if(gs.gameProgress == WINNER){
-                    SDL_Log("WINNER");
                     setMode(GAME_WINNER);
                 }
                 break;
@@ -162,7 +161,7 @@ void shuffleKeys(){
 }
 int main(int argc, char* argv[]) {
     ENetEvent netEvent;
-    enetSetup(client);
+    enetSetup(client, nullptr, 1);
     SDL_Init(SDL_INIT_VIDEO);
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
     rendererSetup();
@@ -267,7 +266,6 @@ int main(int argc, char* argv[]) {
                                     handleMove(gs, playerID, dir);
                                     if(gs.gameProgress == WINNER){
                                         setMode(GAME_WINNER);
-                                        SDL_Log("WINNER");
                                     }
                                 }
                             }
@@ -302,10 +300,9 @@ int main(int argc, char* argv[]) {
         }
         if(!timerDone && (theTime != -1) &&((SDL_GetTicks() - theTime) > countTimes[countdown-1])){   
             if(--countdown != 0){
-                SDL_Log("count\n");
+                //SDL_Log("count\n");
             } 
             else{
-                SDL_Log("start\n");
                 timerDone = true;
                 startTime = SDL_GetTicks();   
                 gs.gameProgress = PLAYING;
@@ -317,7 +314,6 @@ int main(int argc, char* argv[]) {
             updateAI();
             if(gs.gameProgress == WINNER){
                 setMode(GAME_WINNER);
-                SDL_Log("WINNER");
             }
         }
         updateMovingArrows();

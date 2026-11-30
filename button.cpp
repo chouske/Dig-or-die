@@ -44,7 +44,7 @@ void buttonSetup(){
     float lobbyButtonY = logicalHeight / 3.0f;
     buttons.push_back(button(lobbyButtonX, lobbyButtonY, lobbyButtonWidth, lobbyButtonHeight, "textures/start.bmp", [](button& b) {}, [](){return (((cs == WAITING_SP) || (cs == WAITING_MP)) && (playerID == 1));}, [](){if(cs == WAITING_MP){setMode(GAME_MP); vector<uint8_t> beginGame = {(uint8_t)CMSG_START}; sendPacket(client, beginGame, peer);}else{setMode(GAME_SP); countdown = 3; theTime = SDL_GetTicks();}}));
     //Join button
-    buttons.push_back(button(lobbyButtonX, logicalHeight * 5.0f / 8.0f, lobbyButtonWidth, lobbyButtonHeight, "textures/start.bmp", [](button& b) {}, [](){return (cs == JOIN_GAME);}, [](){enetConnect(client, peer); setMode(WAITING_MP);}));
+    buttons.push_back(button(lobbyButtonX, logicalHeight * 5.0f / 8.0f, lobbyButtonWidth, lobbyButtonHeight, "textures/start.bmp", [](button& b) {}, [](){return (cs == JOIN_GAME);}, [](){enetConnect(client, peer, typing); setMode(WAITING_MP);}));
 }
 void updateButtons(){
     for(button &b : buttons){

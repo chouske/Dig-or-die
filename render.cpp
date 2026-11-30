@@ -1,4 +1,4 @@
-#include <sstream>
+#include <iostream>
 #include "render.h"
 #include "config.h"
 #include "util.h"
@@ -20,16 +20,16 @@ SDL_Texture *loadTex(const char *path){
 }
 void loadFonts(){
     if (!TTF_Init()) {
-        SDL_Log("TTF_Init failed: %s", SDL_GetError());
+        cerr << "TTF_Init failed: " << SDL_GetError() << "\n";
         return;
     }
     font = TTF_OpenFont("fonts/PRESSSTART.ttf", fontSize);
     if (!font) {
-        SDL_Log("Failed to load font: %s", SDL_GetError());
+        cerr << "Failed to load font: " << SDL_GetError() << "\n";
     }
     smallerFont = TTF_OpenFont("fonts/PRESSSTART.ttf", smallerFontSize);
     if (!smallerFont) {
-        SDL_Log("Failed to load font: %s", SDL_GetError());
+        cerr << "Failed to load font: " << SDL_GetError() << "\n";
     }
 }
 void loadTextures(){

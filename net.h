@@ -1,5 +1,6 @@
 #pragma once
 #include <iostream>
+using namespace std;
 enum MoveDirection {
     MOVE_UP = 0,
     MOVE_RIGHT = 1,
@@ -26,38 +27,38 @@ inline void sendPacket(ENetHost *host, const vector<uint8_t> &msg, ENetPeer *pee
     }
     enet_host_flush(host);
 }
-inline void enetSetup(ENetHost *&client){
+inline void enetSetup(ENetHost *&client, ENetAddress *address, int players){
     if (enet_initialize () != 0)
     {
-        fprintf (stderr, "An error occurred while initializing ENet.\n");
+        cerr << "An error occurred while initializing ENet\n";
         exit(EXIT_FAILURE);
     }
-    client = enet_host_create(NULL, 1, 2, 0, 0);
+    client = enet_host_create(address, players, 2, 0, 0);
     if (client == NULL)
     {
-        fprintf (stderr, "An error occurred while trying to create an ENet client host.\n");
+        cerr << "An error occurred while trying to create an ENet client host\n";
         exit (EXIT_FAILURE);
     }
 }
-inline void enetConnect(ENetHost *&client, ENetPeer *&peer){
+inline void enetConnect(ENetHost *&client, ENetPeer *&peer, string ip){
     ENetEvent netEvent;
     ENetAddress address;
-    enet_address_set_host(&address, "127.0.0.1");
-    address.port = 1234;
+    enet_address_set_host(&address, ip.c_str());
+    address.port = 1414;
     peer = enet_host_connect (client, &address, 2, 0);    
     if (peer == NULL)
     {
-        fprintf (stderr, "No available peers for initiating an ENet connection.\n");
+        cerr << "No available peers for initiating an ENet connection\n";
         exit (EXIT_FAILURE);
     }
     if (enet_host_service (client, &netEvent, 5000) > 0 &&
         netEvent.type == ENET_EVENT_TYPE_CONNECT)
     {
-        puts ("Connection to server succeeded.");
+        cout << "Connection to server succeeded\n";
     }
     else
     {
         enet_peer_reset (peer);
-        puts ("Connection to server failed.");
+        cout << "Connection to server failed\n";
     }
 }
