@@ -11,7 +11,7 @@ TTF_Font* smallerFont = nullptr;
 SDL_Texture *titleTexture;
 SDL_Texture *startTexture;
 SDL_Texture *backTexture;
-SDL_Texture *tutorialTexture;
+SDL_Texture *singleplayerTexture;
 SDL_Texture *loadTex(const char *path){
     SDL_Surface *s = SDL_LoadBMP(path);
     SDL_Texture *t = SDL_CreateTextureFromSurface(renderer, s);
@@ -53,7 +53,7 @@ void loadTextures(){
     titleTexture = loadTex("textures/title.bmp");
     startTexture = loadTex("textures/start.bmp");
     backTexture= loadTex("textures/back.bmp");
-    tutorialTexture = loadTex("textures/tutorial.bmp");
+    singleplayerTexture = loadTex("textures/singleplayer.bmp");
 }
 void rendererSetup(){
     window = SDL_CreateWindow("Dig or Die", INITIAL_WINDOW_WIDTH, INITIAL_WINDOW_HEIGHT, SDL_WINDOW_RESIZABLE);
@@ -189,7 +189,7 @@ void drawTimers(){
     }
     else{
         string winnerText = "Player " + to_string(gs.winner) + " wins!";
-        winTextHeight = drawSomeText(winnerText, font, (logicalWidth/8.0f), (logicalHeight/3.0f));
+        winTextHeight = drawSomeText(winnerText, font, (logicalWidth/16.0f), (logicalHeight/3.0f));
         //int winPointsHeight = drawSomeText(pointstext, font, (logicalWidth/3.0f), (logicalHeight/3.0f) + winTextHeight);
         winTimerHeight = drawSomeText(timeText, font, (logicalWidth/4.0f), (logicalHeight/3.0f)+(winTextHeight)*1.5);
     }
@@ -201,6 +201,8 @@ void drawJoinScreen(){
     if(cs != JOIN_GAME){
         return;
     }
+    drawSomeText("Enter ip address", font, logicalWidth/64.0f, logicalHeight/6.0f);
+    drawSomeText("of server", font, logicalWidth/6.0f, logicalHeight/5.0f);
     drawSomeText(typing, font, (logicalWidth/8.0f), (logicalHeight/3.0f));
 }
 void listenText(bool yn){

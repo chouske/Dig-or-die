@@ -36,7 +36,7 @@ void buttonSetup(){
     float singleplayerButtonHeight = 1.0f * logicalHeight / 16.0f;
     float singleplayerButtonX = 0;
     float singleplayerButtonY = 0;
-    buttons.push_back(button(singleplayerButtonX, singleplayerButtonY, singleplayerButtonWidth, singleplayerButtonHeight, "textures/tutorial.bmp", [](button& b) {}, [](){return (cs == MENU);}, []() {setMode(WAITING_SP);}));
+    buttons.push_back(button(singleplayerButtonX, singleplayerButtonY, singleplayerButtonWidth, singleplayerButtonHeight, "textures/singleplayer.bmp", [](button& b) {}, [](){return (cs == MENU);}, []() {setMode(WAITING_SP);}));
     //Start the game that is waiting, iether 
     float lobbyButtonWidth = logicalWidth / 4.0f;
     float lobbyButtonHeight = logicalHeight / 16.0f;

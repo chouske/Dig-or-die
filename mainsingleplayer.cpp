@@ -414,9 +414,9 @@ void loadtextures(){
         SDL_Log("Failed to create backtexture: %s", SDL_GetError());
     }
     SDL_DestroySurface(backSurface);
-    SDL_Surface *tutorialSurface = SDL_LoadBMP("Textures/tutorial.bmp");
-    if(!tutorialSurface){
-        SDL_Log("Failed to load tutorial: %s", SDL_GetError());
+    SDL_Surface *singleplayerSurface = SDL_LoadBMP("Textures/singleplayer.bmp");
+    if(!singleplayerSurface){
+        SDL_Log("Failed to load singleplayer: %s", SDL_GetError());
     }
     tutorialTexture = SDL_CreateTextureFromSurface(renderer, tutorialSurface);
     if(!tutorialTexture){

@@ -135,12 +135,10 @@ int main(void){
                             }
                             break;
                         }
-                        if(state.gameProgress == START){//Only modify their x positions if the game hasn't even started yet
+                        if(state.gameProgress == START){
                             for(int i = dcID; i < state.players.size(); i++){
                                 state.players[i].x--;//Fix their x positions and move them to the left
                             }
-                        }
-                        if(state.gameProgress == START){
                             for(int i = 0; i < (server->peerCount); i++){//Needs to not do this DURING THE GAMEPLAY, to not change outfits.
                                 ENetPeer *p = &server->peers[i];
                                 if(p->state != ENET_PEER_STATE_CONNECTED) continue;//Only adjust data of currently connected players
