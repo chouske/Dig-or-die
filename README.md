@@ -10,3 +10,5 @@ Worlds generate randomly and some blocks are unbreakable so you have to navigate
 ## How to run/play
 Run multiplayer.exe, and also run server.exe if you want to host a server. Go to either singleplayer(top left) to play with AI, or the start button to play multiplayer. Enter the IP address that the server is hosted without the port(which is 1234) 
 and then you will load in. The first player to join can choose when the game starts once there are two or more players in the lobby. The server does not need to be restarted after every match and if players leave it will reset itself automatically. 
+
+![A dig or die match in progress](images/gameplay.png)
