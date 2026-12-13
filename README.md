@@ -1,6 +1,5 @@
 # Dig or Die
 A singleplayer and online multiplayer game made with c/c++, sdl3, and enet
----
 ## About
 Dig or die portfolio project game that I have made in c/c++ with the SDL3 game library. It originated from a prototyping class in college where we literally drew a one page image of a game idea.
 The game can either be played offline(with AI opponents) or online by running the server program and then joining with a client.
